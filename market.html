@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信心市集</title>
+<meta name="claude:search" content="英語單字信心市集遊戲：每題先只看單字或中文意思，在看到選項前下注小押、穩押或全押，答對賺錢、答錯賠錢；每答五題逛一次市集，買苧麻線、小米穗、馬告等泰雅生活收藏湊成織布組、農作組、山林組，也能買道具插隊或讓同學的影子休市。清晨市集配色，結束後列出很有把握卻答錯的單字。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+  --bg:#F7F3EA; --paper:#FFFDF8; --line:#E4DCC8; --ink:#22301C; --muted:#5E6A57;
+  --bamboo:#3B6D11; --bamboo2:#639922; --bamboobg:#EAF3DE; --bambooline:#C0DD97;
+  --indigo:#185FA5; --indigo2:#0C447C; --indigobg:#E6F1FB; --indigoline:#B5D4F4;
+  --bad:#A32D2D; --badbg:#FCEBEB; --gold:#854F0B; --goldbg:#FAEEDA; --r:14px;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:18px;line-height:1.6;color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;color:inherit;background:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--indigo);outline-offset:2px}
+.band{height:16px;background-color:var(--indigo2);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='16'%3E%3Cpath d='M11 3 L17 8 L11 13 L5 8Z' fill='none' stroke='%2385B7EB' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:repeat-x}
+.screen{display:none}
+.screen.on{display:block}
+.wrap{max-width:980px;margin:0 auto;padding:18px 16px 30px}
+.card{background:var(--paper);border:2px solid var(--line);border-radius:var(--r);padding:20px 22px}
+.card h2{margin:0 0 12px;font-size:23px;font-weight:700}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%) scale(.85);opacity:0;padding:8px 20px;border-radius:999px;font-weight:900;font-size:22px;pointer-events:none;transition:all .25s;white-space:nowrap;z-index:20}
+.toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+.toast.ok{background:var(--bamboobg);color:var(--bamboo);border:2px solid var(--bamboo2)}
+.toast.hot{background:var(--goldbg);color:var(--gold);border:2px solid #EF9F27}
+.toast.bad{background:var(--badbg);color:var(--bad);border:2px solid #F09595}
+.toast.hw{background:#fff;color:var(--indigo2);border:2px solid var(--indigo)}
+@keyframes slip{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes pop{0%{transform:scale(.92);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes rise{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-34px);opacity:0}}
+.shake{animation:slip .35s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 開始畫面 */
+.hero{text-align:center;padding:16px 0 4px}
+.hero h1{font-size:46px;font-weight:900;margin:0;letter-spacing:2px;line-height:1.2}
+.hero h1 span{color:var(--indigo)}
+.hero p{margin:6px 0 0;color:var(--muted);font-size:19px}
+.startgrid{display:grid;gap:18px;margin-top:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.startgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+label.lbl{display:block;font-weight:500;margin:4px 0 8px}
+input.name{width:100%;font-size:24px;padding:12px 16px;border:2px solid var(--line);border-radius:12px;background:#fff;font-family:inherit;color:var(--ink)}
+input.name:focus{outline:none;border-color:var(--indigo)}
+.namehint{color:var(--muted);font-size:16px;margin-top:4px}
+.err{color:var(--bad);font-size:17px;min-height:26px;margin-top:4px}
+.big{display:block;width:100%;margin-top:14px;padding:16px;font-size:26px;font-weight:700;color:#fff;background:var(--indigo);border-radius:14px;box-shadow:0 5px 0 var(--indigo2)}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 var(--indigo2)}
+.big:disabled{opacity:.5}
+.rules{margin:0;padding:0;list-style:none}
+.rules li{display:flex;gap:12px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
+.rules li:last-child{border-bottom:none}
+.tag{flex:none;min-width:76px;text-align:center;font-weight:700;font-size:16px;padding:3px 8px;border-radius:8px}
+.t-bet{background:var(--indigobg);color:var(--indigo2)}.t-ok{background:var(--bamboobg);color:var(--bamboo)}.t-bad{background:var(--badbg);color:var(--bad)}.t-mk{background:var(--goldbg);color:var(--gold)}.t-hw{background:#EFEFEF;color:#2C2C2C}
+.paytbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:17px;text-align:center}
+.paytbl th,.paytbl td{border:1px solid var(--line);padding:5px 6px}
+.paytbl th{background:#fff}
+.hwbox{margin-top:12px;background:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 14px;font-size:17px}
+.hwbox b{color:var(--indigo2)}
+.asg{max-width:860px;margin:14px auto 0;background:#fff;border:2px solid var(--indigo);border-radius:var(--r);padding:14px 18px;font-size:18px;line-height:1.55}
+.asg:empty{display:none}
+.asg .at{font-size:24px;font-weight:900}
+.asg .meta{color:var(--muted)}
+.asg .warn{margin-top:6px;color:var(--bad);font-weight:700}
+.asg.err{border-color:#F09595;background:#FFF7F7}
+.asg button{margin-top:8px;padding:8px 18px;font-weight:700;background:var(--indigo);color:#fff;border-radius:10px}
+.asg a{color:var(--indigo2);font-weight:700}
+.alt{text-align:center;margin-top:18px;color:var(--muted);font-size:17px}
+.alt a{color:var(--indigo2);font-weight:700}
+
+/* 遊戲畫面（方案 C：上方圖鑑條、中間大題卡、下方籌碼） */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.money{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:4px 16px 4px 6px;font-weight:900;font-size:26px;position:relative}
+.money svg{width:34px;height:34px}
+.money .fly{position:absolute;right:6px;top:-6px;font-size:22px;font-weight:900;animation:rise 1.1s forwards;pointer-events:none}
+.stat{background:#fff;border:2px solid var(--line);border-radius:12px;padding:4px 12px;font-size:16px;line-height:1.35;color:var(--muted)}
+.stat b{display:block;font-size:20px;color:var(--ink)}
+.sp{flex:1}
+.ibtn{width:48px;height:48px;border-radius:12px;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center}
+.quit{padding:8px 14px;border-radius:12px;background:#fff;border:2px solid var(--line);font-weight:700;font-size:17px;color:var(--muted)}
+.quit.sure{background:var(--bad);border-color:var(--bad);color:#fff}
+.chip{font-size:15px;padding:3px 10px;border-radius:999px;background:var(--bamboobg);color:var(--bamboo);font-weight:700}
+.chip.bad{background:var(--badbg);color:var(--bad)}
+.dex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.dset{background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 8px}
+.dset.full{border-color:var(--bamboo2);background:var(--bamboobg)}
+.dset .sn{font-size:15px;font-weight:700;color:var(--muted);display:flex;justify-content:space-between}
+.dset.full .sn{color:var(--bamboo)}
+.slots{display:flex;gap:6px;margin-top:2px}
+.slot{flex:1;aspect-ratio:1/1;max-height:62px;border-radius:10px;border:2px dashed #D6CDB6;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.slot svg{width:80%;height:80%;opacity:.22;filter:grayscale(1)}
+.slot.own{border:2px solid var(--bambooline);background:#fff}
+.slot.own svg{opacity:1;filter:none}
+.slot.new{animation:pop .5s}
+.race{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.rk{display:flex;align-items:center;gap:6px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:2px 12px 2px 4px;font-size:16px}
+.rk .n{width:26px;height:26px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px}
+.rk .dot{width:14px;height:14px;border-radius:50%}
+.rk.me{border-color:var(--indigo);font-weight:700}
+.rk.me .n{background:var(--indigo);color:#fff}
+.rk .st{color:var(--muted);font-size:14px}
+.qcard{background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:18px 20px;text-align:center}
+.qtype{display:inline-block;font-size:16px;font-weight:700;padding:2px 12px;border-radius:999px;background:var(--indigobg);color:var(--indigo2)}
+.qword{font-size:56px;font-weight:900;line-height:1.2;margin:10px 0 4px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;word-break:break-word}
+.qword.long{font-size:40px}
+.spk{width:52px;height:52px;border-radius:50%;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.spk svg{width:28px;height:28px}
+.qhint{color:var(--muted);min-height:30px;font-size:18px}
+.qhint b{color:var(--bad)}
+.betq{font-size:22px;font-weight:700;margin:6px 0 10px}
+.bets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:640px;margin:0 auto}
+.bet{border-radius:18px;padding:12px 6px;border:3px solid;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff}
+.bet .bx{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;border:4px solid}
+.bet b{font-size:22px}
+.bet small{font-size:16px;line-height:1.35;color:var(--muted)}
+.bet:active{transform:scale(.97)}
+.b1{border-color:var(--bambooline)} .b1 .bx{background:var(--bamboobg);border-color:var(--bamboo2);color:var(--bamboo)}
+.b2{border-color:var(--indigoline)} .b2 .bx{background:var(--indigobg);border-color:var(--indigo);color:var(--indigo2)}
+.b3{border-color:var(--indigo)} .b3 .bx{background:var(--indigo);border-color:var(--indigo2);color:#fff}
+.bet.cant{opacity:.45}
+.betpick{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:18px;padding:3px 14px;border-radius:999px;margin-bottom:10px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px;margin:0 auto}
+.opt{background:#fff;border:3px solid var(--line);border-radius:14px;padding:14px 10px;font-size:28px;font-weight:700;min-height:76px;line-height:1.25;word-break:break-word;animation:pop .2s}
+.opt.long{font-size:22px}
+.opt:active{transform:scale(.98)}
+.opt.right{background:var(--bamboobg);border-color:var(--bamboo2);color:var(--bamboo)}
+.opt.wrong{background:var(--badbg);border-color:#F09595;color:var(--bad)}
+.opt.dim,.opt.gone{opacity:.35}
+.opt.gone{text-decoration:line-through}
+.bag{display:flex;gap:10px;margin-top:10px;align-items:stretch}
+.bag .lb{align-self:center;font-weight:700;color:var(--muted);font-size:16px;writing-mode:vertical-rl;letter-spacing:2px}
+.tool{flex:1;background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 10px;text-align:left;min-height:62px}
+.tool b{display:block;font-size:18px;color:var(--indigo2)}
+.tool small{display:block;font-size:15px;color:var(--muted);line-height:1.3}
+.tool.empty{border-style:dashed;color:#B7AE98;display:flex;align-items:center;justify-content:center;font-size:15px}
+.tool:disabled{opacity:.5}
+.tool.on{border-color:var(--indigo);background:var(--indigobg)}
+
+/* 市集 */
+.mk{background:var(--paper);border:2px solid #EF9F27;border-radius:18px;padding:16px 18px;animation:pop .25s}
+.mkhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mkhead h2{margin:0;font-size:28px;font-weight:900;color:var(--gold)}
+.mkhead .sub{color:var(--muted);font-size:17px}
+.timer{height:10px;background:var(--goldbg);border-radius:999px;overflow:hidden;margin:8px 0 10px}
+.timer i{display:block;height:100%;background:#EF9F27;width:100%}
+.stalls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stall{background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;text-align:center}
+.stall svg{width:48px;height:48px}
+.stall b{font-size:20px}
+.stall .ss{font-size:15px;color:var(--muted)}
+.stall .pr{margin-top:2px;font-weight:900;font-size:20px;color:var(--indigo2);background:var(--indigobg);border-radius:999px;padding:1px 14px}
+.stall .old{font-size:15px;color:var(--muted);text-decoration:line-through;margin-right:4px;font-weight:400}
+.stall .sale{position:absolute;top:6px;right:6px;background:var(--bad);color:#fff;font-size:14px;font-weight:700;border-radius:8px;padding:0 8px}
+.stall.done{border-color:var(--bamboo2);background:var(--bamboobg)}
+.stall.done .pr{background:var(--bamboo);color:#fff}
+.stall.poor .pr{background:#EFEFEF;color:#878787}
+.stall.tl{align-items:flex-start;text-align:left}
+.stall.tl b{color:var(--indigo2)}
+.stall.tl .pr{align-self:center}
+.mkrow2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.mkres{min-height:32px;margin-top:10px;font-weight:700;text-align:center;font-size:19px}
+.mkres.good{color:var(--bamboo)} .mkres.bad{color:var(--bad)} .mkres.mid{color:var(--gold)}
+.leave{display:block;margin:8px auto 0;padding:12px 30px;font-size:22px;font-weight:700;color:#fff;background:var(--bamboo);border-radius:14px;box-shadow:0 4px 0 #27500A}
+@media(max-width:620px){
+  .toast{top:150px;font-size:20px}
+  .endhead h1{font-size:30px} .hero h1{font-size:38px}
+  .race{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+  .rk{flex:none;font-size:15px}
+  .stalls,.mkrow2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .qword{font-size:44px} .qword.long{font-size:32px}
+  .opt{font-size:23px;min-height:66px} .opt.long{font-size:19px}
+  .bet .bx{width:52px;height:52px;font-size:22px} .bet b{font-size:19px} .bet small{font-size:14px}
+  .dex{gap:5px} .dset{padding:5px} .dset .sn{font-size:13px} .slots{gap:3px}
+}
+/* 結束畫面 */
+.endgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.endgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.endhead{text-align:center;margin:6px 0 14px}
+.endhead h1{margin:0;font-size:40px;font-weight:900;color:var(--indigo2)}
+.endhead p{margin:4px 0 0;color:var(--muted)}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed var(--line);font-size:19px}
+.rank li.me{font-weight:900;color:var(--indigo2)}
+.rank .pos{width:32px;height:32px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:900}
+.rank li.me .pos{background:var(--indigo);color:#fff}
+.rank .tm{margin-left:auto;font-variant-numeric:tabular-nums}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.num{background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px;text-align:center;font-size:15px;color:var(--muted)}
+.num b{display:block;font-size:26px;color:var(--ink)}
+.wl{display:flex;flex-wrap:wrap;gap:8px}
+.wl span{background:#fff;border:2px solid var(--line);border-radius:10px;padding:2px 10px;font-size:18px}
+.wl.conf span{border-color:#F09595;background:var(--badbg)}
+.wl span.z{color:var(--muted);font-size:16px;border:none;background:none;padding:0}
+.endbtns{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.endbtns button,.endbtns a{flex:1;min-width:200px;text-align:center;padding:14px;font-size:22px;font-weight:700;border-radius:14px;text-decoration:none}
+.again{background:var(--indigo);color:#fff;box-shadow:0 4px 0 var(--indigo2)}
+.home{background:#fff;border:2px solid var(--line);color:var(--ink)}
+.saveline{margin-top:10px;text-align:center;color:var(--muted);font-size:17px}
+.saveline button{margin-left:8px;padding:4px 14px;border-radius:10px;background:var(--indigo);color:#fff;font-weight:700}
+</style>
+</head>
+<body>
+<div class="band"></div>
+<div class="toast" id="toast"></div>
+
+<section id="sStart" class="screen on">
+  <div class="wrap">
+    <div class="hero">
+      <h1>信心<span>市集</span></h1>
+      <p>先下注再答題，賺錢逛市集，湊齊三套泰雅生活收藏</p>
+    </div>
+    <div class="asg" id="asgBox"></div>
+    <div class="startgrid">
+      <div class="card">
+        <h2>準備開市</h2>
+        <label class="lbl" for="nameIn">你的名字</label>
+        <input id="nameIn" class="name" maxlength="20" placeholder="輸入你的姓名" autocomplete="off">
+        <div class="namehint" id="nameHint"></div>
+        <div class="err" id="nameErr"></div>
+        <button class="big" id="goBtn">開市！</button>
+        <div class="hwbox" id="hwBox">本次作業：<b>湊齊三套收藏</b> 或 <b>累計答對 <span id="goalTxt">40</span> 題</b>，達成其中一項就完成。</div>
+      </div>
+      <div class="card">
+        <h2>怎麼玩</h2>
+        <ul class="rules">
+          <li><span class="tag t-bet">先下注</span><span>先只看單字，<b>還沒看到選項</b>就要決定押多少</span></li>
+          <li><span class="tag t-ok">有把握</span><span>押越大賺越多，但答錯也賠越多</span></li>
+          <li><span class="tag t-bad">沒把握</span><span>小押答錯不賠錢，放心猜</span></li>
+          <li><span class="tag t-mk">市集</span><span>每答 5 題逛一次市集，買收藏、神秘袋和道具</span></li>
+          <li><span class="tag t-hw">收藏</span><span>織布組、農作組、山林組各 3 件，湊齊一套獎勵 50 元</span></li>
+        </ul>
+        <table class="paytbl"><tr><th></th><th>小押 ×1</th><th>穩押 ×2</th><th>全押 ×3</th></tr>
+          <tr><td>答對</td><td>+10</td><td>+20</td><td>+30</td></tr>
+          <tr><td>答錯</td><td>不賠</td><td>−10</td><td>−30</td></tr></table>
+      </div>
+    </div>
+    <p class="alt">想玩別的？<a href="climb.html">獨立山登頂賽（練習模式）</a></p>
+  </div>
+</section>
+
+<section id="sGame" class="screen">
+  <div class="wrap">
+    <div class="top">
+      <div class="money" id="moneyBox"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#FAC775" stroke="#BA7517" stroke-width="2.5"/><path d="M17 8 L24 17 L17 26 L10 17Z" fill="none" stroke="#854F0B" stroke-width="2.4"/></svg><span id="money">0</span> 元</div>
+      <div class="stat">收藏<b><span id="ownN">0</span> / 9</b></div>
+      <div class="stat" id="hwStat">作業答對<b><span id="hwN">0</span> / <span id="hwGoal">40</span></b></div>
+      <span class="sp"></span>
+      <span class="chip" id="saveChip" hidden></span>
+      <button class="ibtn" id="soundBtn" aria-label="聲音開關" aria-pressed="true"></button>
+      <button class="quit" id="quitBtn">收攤</button>
+    </div>
+    <div class="dex" id="dex"></div>
+    <div class="race" id="race"></div>
+    <div id="qcard" class="qcard">
+      <span class="qtype" id="qType">英翻中</span>
+      <div class="qword" id="qWordBox"><span id="qWord"></span><button class="spk" id="qSpeak" aria-label="再聽一次"></button></div>
+      <div id="betArea">
+        <div class="betq">先下注：這題你有幾分把握？</div>
+        <div class="bets" id="bets"></div>
+      </div>
+      <div id="ansArea" hidden>
+        <div class="betpick" id="betPick"></div>
+        <div class="opts" id="opts"></div>
+      </div>
+      <div class="qhint" id="qHint"></div>
+    </div>
+    <div id="mkcard" class="mk" hidden></div>
+    <div class="bag" id="bag"></div>
+  </div>
+</section>
+
+<section id="sEnd" class="screen">
+  <div class="wrap">
+    <div class="endhead"><h1 id="endTitle">收攤了</h1><p id="endSub"></p></div>
+    <div class="endgrid">
+      <div class="card">
+        <h2>這一場</h2>
+        <div class="nums" id="endNums"></div>
+        <div class="dex" id="endDex"></div>
+        <h2 style="margin-top:12px">誰先湊齊三套</h2>
+        <ol class="rank" id="finalRank"></ol>
+        <p class="saveline" id="endNote"></p>
+      </div>
+      <div class="card">
+        <h2>很有把握卻答錯的字</h2>
+        <p style="margin:-6px 0 8px;color:var(--muted);font-size:16px">全押卻答錯，代表你以為自己會。這幾個字最值得再看一次。</p>
+        <div class="wl conf" id="confList"></div>
+        <h2 style="margin-top:16px">這一場答錯的字</h2>
+        <div class="wl" id="wrongList"></div>
+        <div class="saveline" id="saveLine" hidden></div>
+      </div>
+    </div>
+    <div class="endbtns"><button class="again" id="againBtn">再開一次市集</button><a class="home" href="./">回作業入口</a></div>
+  </div>
+</section>
+
+<script id="logic">
+var Logic = (function(){
+  // ---- 下注：小押不賠，穩押、全押答錯要賠；把握超過一半才值得穩押，超過三分之二才值得全押 ----
+  var BETS = [
+    {k:1, name:'小押', win:10, lose:0},
+    {k:2, name:'穩押', win:20, lose:10},
+    {k:3, name:'全押', win:30, lose:30}
+  ];
+  var START_MONEY = 30, GOAL = 40, MARKET_EVERY = 5, SET_BONUS = 50, BAG_MAX = 3, MARKET_MS = 25000;
+  var FEEDBACK_OK = 900, FEEDBACK_BAD = 1800, RAIN_MS = 15000;
+  var SETS = [
+    {id:'weave', name:'織布組', goods:['ramie','dye','loom']},
+    {id:'farm', name:'農作組', goods:['millet','hoe','basket']},
+    {id:'forest', name:'山林組', goods:['maqaw','mushroom','shoot']}
+  ];
+  var GOODS = {
+    ramie:{name:'苧麻線', price:120, set:'weave'}, dye:{name:'植物染料', price:150, set:'weave'}, loom:{name:'織布機', price:180, set:'weave'},
+    millet:{name:'小米穗', price:120, set:'farm'}, hoe:{name:'鋤頭', price:150, set:'farm'}, basket:{name:'背簍', price:180, set:'farm'},
+    maqaw:{name:'馬告', price:120, set:'forest'}, mushroom:{name:'香菇', price:150, set:'forest'}, shoot:{name:'箭竹筍', price:180, set:'forest'}
+  };
+  var GOOD_IDS = ['ramie','dye','loom','millet','hoe','basket','maqaw','mushroom','shoot'];
+  var FIN = GOOD_IDS.length;
+  var TOOLS = {
+    guard:{name:'護身符', desc:'下一次答錯不賠錢', price:30},
+    lens:{name:'放大鏡', desc:'下一題少一個錯的選項', price:30},
+    double:{name:'加碼券', desc:'下一題答對，贏的錢多一半', price:40},
+    cut:{name:'插隊', desc:'前面最近的影子少 1 件收藏', price:50},
+    rain:{name:'午後雷陣雨', desc:'第一名的影子休市 15 秒', price:50}
+  };
+  var TOOL_IDS = ['guard','lens','double','cut','rain'];
+  var BAG_PRICE = 40;
+
+  function rng(seed){
+    var s = seed >>> 0 || 1;
+    return function(){ s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function shuffle(arr, r){
+    var a = arr.slice();
+    for(var i=a.length-1;i>0;i--){ var j=Math.floor(r()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+    return a;
+  }
+  function newState(){ return {money:START_MONEY, own:{}, correct:0, wrong:0, streak:0, since:0, markets:0, earned:0, sets:{}, confWrong:0}; }
+  function copy(s){ var n = {}; for(var k in s) n[k] = (k === 'own' || k === 'sets') ? Object.assign({}, s[k]) : s[k]; return n; }
+  function ownCount(s){ var c = 0; for(var i=0;i<GOOD_IDS.length;i++) if(s.own[GOOD_IDS[i]]) c++; return c; }
+  function isDone(s){ return ownCount(s) >= FIN; }
+  function hwDone(s, totalCorrect, goal){ return isDone(s) || totalCorrect >= (goal || GOAL); }
+
+  // 答題結算：bet 是 1～3；mods.guard 答錯不賠、mods.double 答對多一半
+  function settle(s, bet, ok, mods){
+    var b = BETS[bet - 1], n = copy(s), delta;
+    mods = mods || {};
+    if(ok){ delta = b.win; if(mods.double) delta = Math.round(delta * 1.5); n.correct++; n.streak++; n.earned += delta; }
+    else { delta = mods.guard ? 0 : -Math.min(b.lose, n.money); n.wrong++; n.streak = 0; if(bet === 3) n.confWrong++; }
+    n.money += delta; n.since++; n.delta = delta;
+    return n;
+  }
+  function marketDue(s){ return !isDone(s) && s.since >= MARKET_EVERY; }
+  function openMarket(s){ var n = copy(s); n.since = 0; n.markets++; return n; }
+  // 市集：3 個還沒有的收藏（其中 1 個特價七折）＋神秘袋＋2 個道具
+  function marketOffer(s, r){
+    var miss = GOOD_IDS.filter(function(g){ return !s.own[g]; });
+    var goods = shuffle(miss, r).slice(0, 3).map(function(id){ return {id:id, price:GOODS[id].price}; });
+    if(goods.length){ var k = Math.floor(r() * goods.length); goods[k].price = Math.round(goods[k].price * 0.7 / 10) * 10; goods[k].sale = true; }
+    return {goods:goods, tools:shuffle(TOOL_IDS, r).slice(0, 2)};
+  }
+  function setOf(id){ return GOODS[id].set; }
+  function setDone(s, setId){
+    var st = SETS.filter(function(x){ return x.id === setId; })[0];
+    return st.goods.every(function(g){ return s.own[g]; });
+  }
+  // 拿到一件收藏；湊滿一套多 SET_BONUS 元。回傳新狀態與這次湊滿的套組
+  function gain(s, id){
+    var n = copy(s); n.own[id] = true; n.newSet = null;
+    var sid = setOf(id);
+    if(!n.sets[sid] && setDone(n, sid)){ n.sets[sid] = true; n.money += SET_BONUS; n.newSet = sid; }
+    return n;
+  }
+  function buyGood(s, id, price){
+    if(s.own[id] || s.money < price) return null;
+    var n = copy(s); n.money -= price; return gain(n, id);
+  }
+  function buyTool(s, id, bagLen){
+    if(bagLen >= BAG_MAX || s.money < TOOLS[id].price) return null;
+    var n = copy(s); n.money -= TOOLS[id].price; return n;
+  }
+  // 神秘袋：35% 一件還沒有的收藏、25% 一個道具（背包滿就換 20 元）、40% 一把小米賣 10 元
+  function mysteryRoll(s, r){
+    var x = r(), miss = GOOD_IDS.filter(function(g){ return !s.own[g]; });
+    if(x < 0.35 && miss.length) return {kind:'good', id:miss[Math.floor(r() * miss.length)]};
+    if(x < 0.60) return {kind:'tool', id:TOOL_IDS[Math.floor(r() * TOOL_IDS.length)]};
+    return {kind:'coin', amount:10};
+  }
+
+  function pickWeighted(list, w, r, skip){
+    var sum = 0, i;
+    for(i=0;i<list.length;i++) if(list[i] !== skip) sum += w[i];
+    var x = r() * sum;
+    for(i=0;i<list.length;i++){ if(list[i] === skip) continue; x -= w[i]; if(x < 0) return list[i]; }
+    for(i=list.length-1;i>=0;i--) if(list[i] !== skip) return list[i];
+  }
+  function pickWord(words, r, weights, lastIdx){
+    var list = [], w = [];
+    for(var i=0;i<words.length;i++){ list.push(i); w.push(1 + (weights[i] || 0) * 2); }
+    return pickWeighted(list, w, r, words.length > 1 ? lastIdx : -999);
+  }
+  function makeQuestion(words, idx, type, r){
+    var key = type === 'e2c' ? 'zh' : 'en', seen = {}, others = [], pool = [];
+    seen[String(words[idx][key]).trim()] = 1;
+    for(var i=0;i<words.length;i++) if(i!==idx) pool.push(i);
+    pool = shuffle(pool, r);
+    for(var j=0;j<pool.length && others.length<3;j++){
+      var tx = String(words[pool[j]][key]).trim();
+      if(!seen[tx]){ seen[tx] = 1; others.push(pool[j]); }
+    }
+    var choiceIdx = shuffle([idx].concat(others), r);
+    return { idx:idx, type:type, prompt: type === 'e2c' ? words[idx].en : words[idx].zh,
+      options: choiceIdx.map(function(k){ return words[k][key]; }), answer: choiceIdx.indexOf(idx) };
+  }
+  // 放大鏡：挑一個要刪掉的錯誤選項
+  function lensDrop(q, r){ var wrong = []; for(var i=0;i<q.options.length;i++) if(i !== q.answer) wrong.push(i); return wrong[Math.floor(r() * wrong.length)]; }
+
+  // ---- 影子：紀錄是 [毫秒, 收藏件數]；湊齊之後照平均速度繼續「補貨」，讓插隊扣掉的件數補得回來 ----
+  function posAt(tl, t){ var p = 0; for(var i=0;i<tl.length;i++){ if(tl[i][0] <= t) p = tl[i][1]; else break; } return p; }
+  function extendTimeline(tl){
+    var out = tl.slice(), last = out[out.length-1];
+    if(!last || last[1] <= 0) return out;
+    var per = Math.max(8000, Math.round(last[0] / last[1]));
+    var t = last[0], p = last[1];
+    while(p < FIN + 6){ t += per; p += 1; out.push([t, p]); }
+    return out;
+  }
+  function ghostTime(g, t){
+    var lost = 0;
+    (g.fz || []).forEach(function(f){ if(t > f[0]) lost += Math.min(t, f[1]) - f[0]; });
+    return t - lost;
+  }
+  function ghostRaw(g, t){ return posAt(g.tl, ghostTime(g, t)) - (g.pen || 0); }
+  function ghostCount(g, t){ return Math.max(0, Math.min(FIN, ghostRaw(g, t))); }
+  function ghostDone(g, t){ return ghostRaw(g, t) >= FIN; }
+  function ghostFrozen(g, t){ return (g.fz || []).some(function(f){ return t >= f[0] && t < f[1]; }); }
+  function freezeGhost(g, t){ g.fz = (g.fz || []).concat([[t, t + RAIN_MS]]); }
+  function cutGhost(g){ g.pen = Math.min(6, (g.pen || 0) + 1); }
+  function ghostFinish(g){
+    var lo = 0, hi = 3600000;
+    if(!ghostDone(g, hi)) return null;
+    while(hi - lo > 200){ var m = (lo + hi) >> 1; if(ghostDone(g, m)) hi = m; else lo = m; }
+    return hi;
+  }
+  function leadGhost(gs, t){
+    var best = -1, bi = -1;
+    gs.forEach(function(g, i){ var p = ghostRaw(g, t); if(!ghostDone(g, t) && p > best){ best = p; bi = i; } });
+    return bi;
+  }
+  function nearestAhead(gs, t, mine){
+    var best = 1e9, bi = -1;
+    gs.forEach(function(g, i){ var p = ghostCount(g, t); if(!ghostDone(g, t) && p > mine && p < best){ best = p; bi = i; } });
+    if(bi < 0) gs.forEach(function(g, i){ var p = ghostCount(g, t); if(!ghostDone(g, t) && p >= mine && p > 0 && bi < 0) bi = i; });
+    return bi;
+  }
+  // 依答對率模擬一位玩家：會照把握程度下注，逛市集時把買得起的收藏從便宜的買起
+  function betFor(acc, r){
+    var x = acc + (r() - 0.5) * 0.3;
+    return x >= 0.72 ? 3 : x >= 0.55 ? 2 : 1;
+  }
+  function simulate(seed, acc, sec, limitQ){
+    var r = rng(seed), s = newState(), t = 0, tl = [[0, 0]], q = 0;
+    while(!isDone(s) && q < (limitQ || 600)){
+      q++;
+      t += Math.round(sec * (0.6 + r() * 0.8) * 1000);
+      var ok = r() < acc;
+      s = settle(s, betFor(acc, r), ok);
+      t += ok ? FEEDBACK_OK : FEEDBACK_BAD;
+      if(marketDue(s)){
+        s = openMarket(s);
+        var off = marketOffer(s, r);
+        off.goods.sort(function(a, b){ return a.price - b.price; }).forEach(function(g){ var n = buyGood(s, g.id, g.price); if(n) s = n; });
+        if(!isDone(s) && s.money >= 160 && r() < 0.4){ s.money -= BAG_PRICE; var m = mysteryRoll(s, r); if(m.kind === 'good') s = gain(s, m.id); else if(m.kind === 'coin') s.money += m.amount; }
+        t += Math.round(9000 * (0.6 + r() * 0.8));
+        tl.push([t, ownCount(s)]);
+      }
+    }
+    return {tl:tl, t:t, q:q, s:s};
+  }
+  function fmt(ms){ var s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  return {BETS:BETS, START_MONEY:START_MONEY, GOAL:GOAL, MARKET_EVERY:MARKET_EVERY, SET_BONUS:SET_BONUS, BAG_MAX:BAG_MAX, MARKET_MS:MARKET_MS,
+    FEEDBACK_OK:FEEDBACK_OK, FEEDBACK_BAD:FEEDBACK_BAD, RAIN_MS:RAIN_MS, SETS:SETS, GOODS:GOODS, GOOD_IDS:GOOD_IDS, FIN:FIN, TOOLS:TOOLS, TOOL_IDS:TOOL_IDS, BAG_PRICE:BAG_PRICE,
+    rng:rng, shuffle:shuffle, newState:newState, ownCount:ownCount, isDone:isDone, hwDone:hwDone, settle:settle, marketDue:marketDue, openMarket:openMarket,
+    marketOffer:marketOffer, setOf:setOf, gain:gain, buyGood:buyGood, buyTool:buyTool, mysteryRoll:mysteryRoll, pickWord:pickWord, makeQuestion:makeQuestion, lensDrop:lensDrop,
+    posAt:posAt, extendTimeline:extendTimeline, ghostCount:ghostCount, ghostDone:ghostDone, ghostFrozen:ghostFrozen, freezeGhost:freezeGhost, cutGhost:cutGhost,
+    ghostFinish:ghostFinish, leadGhost:leadGhost, nearestAhead:nearestAhead, simulate:simulate, fmt:fmt};
+})();
+if(typeof module !== 'undefined') module.exports = Logic;
+</script>
+
+<script src="config.js"></script>
+<script>
+{
+const L = Logic;
+const DEMO_WORDS = [
+  {en:'apple',zh:'蘋果'},{en:'banana',zh:'香蕉'},{en:'mountain',zh:'山'},{en:'river',zh:'河流'},
+  {en:'tree',zh:'樹'},{en:'bird',zh:'鳥'},{en:'school',zh:'學校'},{en:'teacher',zh:'老師'},
+  {en:'student',zh:'學生'},{en:'family',zh:'家人'},{en:'friend',zh:'朋友'},{en:'happy',zh:'快樂的'},
+  {en:'tired',zh:'疲累的'},{en:'rain',zh:'雨'},{en:'sun',zh:'太陽'},{en:'run',zh:'跑'},
+  {en:'eat',zh:'吃'},{en:'read',zh:'閱讀'},{en:'beautiful',zh:'美麗的'},{en:'weather',zh:'天氣'}
+];
+const CLASSMATES = [
+  {name:'小飛', seed:11, acc:0.9, sec:3.8},
+  {name:'阿岳', seed:23, acc:0.8, sec:4.5},
+  {name:'米米', seed:37, acc:0.7, sec:5.2}
+];
+const GHOST_COLORS = ['#D85A30', '#7F77DD', '#D4537E'];
+const KEY_NAME = 'vc_player_name';
+const CFG = window.VC_CONFIG || null;
+const CODE = (new URLSearchParams(location.search).get('a') || '').trim().toUpperCase();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function store(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+
+let WORDS = DEMO_WORDS.slice(), goal = L.GOAL, asg = null, recordOn = false, serverMe = null, serverGhosts = [];
+let state, ghosts = [], player = '', t0 = 0, tickT = 0, phase = 'idle', q = null, bet = 0, rnd = L.rng(Date.now() % 100000);
+let lastIdx = -1, weights = {}, wrongWords = {}, confWrong = {}, myTl = [], totalCorrect = 0, hwToastShown = false;
+let soundOn = true, bag = [], mods = {}, mkTimer = 0, myFin = null, endedAt = 0, finished = false;
+
+// ---- 圖示（原創簡筆） ----
+const ICONS = {
+  ramie:'<ellipse cx="24" cy="26" rx="15" ry="11" fill="#F1EFE8" stroke="#888780" stroke-width="2.5"/><path d="M11 22 Q24 32 37 22 M10 27 Q24 37 38 27 M13 18 Q24 27 35 18" fill="none" stroke="#B4B2A9" stroke-width="2"/><path d="M37 30 Q42 36 40 42" fill="none" stroke="#888780" stroke-width="2.5"/>',
+  dye:'<path d="M12 20 H36 L33 40 H15Z" fill="#B5D4F4" stroke="#0C447C" stroke-width="2.5"/><ellipse cx="24" cy="20" rx="12" ry="4" fill="#185FA5" stroke="#0C447C" stroke-width="2.5"/><path d="M30 8 L22 19" stroke="#854F0B" stroke-width="3" stroke-linecap="round"/>',
+  loom:'<rect x="8" y="10" width="32" height="28" rx="2" fill="#FAEEDA" stroke="#854F0B" stroke-width="2.5"/><path d="M12 16 H36" stroke="#A32D2D" stroke-width="3"/><path d="M12 22 H36" stroke="#2C2C2C" stroke-width="3"/><path d="M12 28 H36" stroke="#A32D2D" stroke-width="3"/><path d="M18 31 L24 26 L30 31 L24 36Z" fill="#A32D2D"/>',
+  millet:'<path d="M14 42 Q18 24 30 12" fill="none" stroke="#639922" stroke-width="3"/><path d="M30 12 Q40 16 38 34" fill="none" stroke="#BA7517" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 3"/><path d="M18 30 Q10 26 8 18" fill="none" stroke="#97C459" stroke-width="3"/>',
+  hoe:'<path d="M14 42 L34 10" stroke="#854F0B" stroke-width="4" stroke-linecap="round"/><path d="M28 8 L42 14 L38 22 L30 16Z" fill="#888780" stroke="#444441" stroke-width="2"/>',
+  basket:'<path d="M10 14 H38 L33 42 H15Z" fill="#FAC775" stroke="#854F0B" stroke-width="2.5"/><path d="M12 22 H36 M13 30 H35 M14 37 H34" stroke="#BA7517" stroke-width="2"/><path d="M18 14 L20 42 M24 14 V42 M30 14 L28 42" stroke="#BA7517" stroke-width="1.6"/><path d="M14 14 Q24 2 34 14" fill="none" stroke="#854F0B" stroke-width="2.5"/>',
+  maqaw:'<path d="M24 8 V20 M24 20 L14 30 M24 20 L34 28 M24 20 L22 34" stroke="#3B6D11" stroke-width="2.2" fill="none"/><circle cx="14" cy="32" r="4.5" fill="#2C2C2C"/><circle cx="20" cy="36" r="4.5" fill="#444441"/><circle cx="34" cy="30" r="4.5" fill="#2C2C2C"/><circle cx="27" cy="38" r="4.5" fill="#2C2C2C"/><circle cx="22" cy="28" r="4" fill="#444441"/>',
+  mushroom:'<path d="M8 24 Q24 4 40 24Z" fill="#993C1D" stroke="#712B13" stroke-width="2.5"/><circle cx="18" cy="17" r="2.5" fill="#F5C4B3"/><circle cx="28" cy="15" r="2" fill="#F5C4B3"/><circle cx="32" cy="20" r="2" fill="#F5C4B3"/><path d="M19 24 H29 L27 40 H21Z" fill="#F1EFE8" stroke="#888780" stroke-width="2.5"/>',
+  shoot:'<path d="M24 6 L33 40 H15Z" fill="#C0DD97" stroke="#3B6D11" stroke-width="2.5"/><path d="M24 6 L20 26 M24 6 L28 24 M17 32 H31" stroke="#3B6D11" stroke-width="2" fill="none"/><path d="M14 40 H34" stroke="#854F0B" stroke-width="3"/>'
+};
+function icon(id){ return '<svg viewBox="0 0 48 48" aria-hidden="true">' + ICONS[id] + '</svg>'; }
+const BAG_ICON = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 18 Q24 12 34 18 L38 40 H10Z" fill="#7F77DD" stroke="#3C3489" stroke-width="2.5"/><path d="M16 18 Q24 6 32 18" fill="none" stroke="#3C3489" stroke-width="3"/><text x="24" y="35" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">?</text></svg>';
+const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="#185FA5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+const SND_ON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#185FA5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#A32D2D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
+$('qSpeak').innerHTML = SPEAKER;
+$('soundBtn').innerHTML = SND_ON;
+$('soundBtn').onclick = function(){ soundOn = !soundOn; this.innerHTML = soundOn ? SND_ON : SND_OFF; this.setAttribute('aria-pressed', soundOn); };
+function speak(word, force){
+  if(!soundOn && !force) return;
+  try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(word); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.speak(u); }catch(e){}
+}
+
+// ---- 雲端 ----
+async function rpc(fn, args, keepalive){
+  if(!CFG) throw new Error('no config');
+  const res = await fetch(CFG.url + '/rest/v1/rpc/' + fn, {method:'POST', keepalive:!!keepalive,
+    headers:{'Content-Type':'application/json', apikey:CFG.key, Authorization:'Bearer ' + CFG.key}, body:JSON.stringify(args || {})});
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+function fmtDue(ts){ if(!ts) return ''; const d = new Date(ts); return (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日 ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+async function init(){
+  const box = $('asgBox');
+  if(!CODE){
+    box.innerHTML = '<span class="meta">練習模式：用示範單字，成績不會記錄。要寫作業請用老師給的連結，或到 <a href="./">作業入口</a> 輸入作業代碼。</span>';
+    return;
+  }
+  $('goBtn').disabled = true; box.className = 'asg'; box.textContent = '載入作業中⋯';
+  try{
+    const r = await rpc('vc_get', {p_code:CODE});
+    if(!r.ok){ box.className = 'asg err'; box.innerHTML = '<div class="at">找不到這份作業</div><div class="meta">請確認連結是否完整，或問老師要新的連結。（作業代碼：' + esc(CODE) + '）</div>'; return; }
+    if(r.game && r.game !== 'market'){ location.replace('./?a=' + encodeURIComponent(r.code)); return; }
+    asg = r; WORDS = r.words.filter(w => w && w.en && w.zh); goal = r.goal; recordOn = !!r.active;
+    $('goalTxt').textContent = goal;
+    box.className = 'asg';
+    box.innerHTML = '<div class="at">作業：' + esc(r.title) + '</div>' +
+      '<div class="meta">' + WORDS.length + ' 個單字｜完成條件：湊齊三套收藏，或累計答對 ' + goal + ' 題' + (r.due_at ? '｜截止：' + fmtDue(r.due_at) : '') + '</div>' +
+      (r.active ? '' : '<div class="warn">' + (r.expired ? '這份作業已經截止' : '這份作業已經關閉') + '，可以練習，但成績不會記錄。</div>');
+    $('goBtn').disabled = false;
+  }catch(e){
+    box.className = 'asg err';
+    box.innerHTML = '<div class="at">連不上網路</div><div class="meta">請確認網路後再試一次。</div><button id="reloadBtn">重新載入</button>';
+    $('reloadBtn').onclick = init;
+  }
+}
+
+// 成績分批上傳：每答 5 題、離開頁面、結束時各存一次。words 的第三格是「全押答錯」次數
+let pend = null, pendN = 0, chain = Promise.resolve();
+function resetPend(){ pend = {correct:0, wrong:0, words:{}, start:false}; pendN = 0; }
+resetPend();
+function setSave(t, bad){ const c = $('saveChip'); if(!asg || !recordOn || !t){ c.hidden = true; return; } c.hidden = false; c.textContent = t; c.classList.toggle('bad', !!bad); }
+function track(w, ok, conf){
+  if(!asg || !recordOn) return;
+  pend[ok ? 'correct' : 'wrong']++;
+  const a = pend.words[w.en] || (pend.words[w.en] = [0, 0, 0]); a[ok ? 0 : 1]++; if(!ok && conf) a[2]++;
+  if(++pendN >= 5) flush();
+}
+function mergeBack(b){
+  pend.correct += b.correct || 0; pend.wrong += b.wrong || 0; pend.start = pend.start || b.start;
+  for(const k in (b.words || {})){ const a = pend.words[k] || (pend.words[k] = [0, 0, 0]); for(let i = 0; i < 3; i++) a[i] += b.words[k][i] || 0; }
+  if(b.summit){ pend.summit = true; pend.ms = b.ms; pend.tl = b.tl; }
+}
+function flush(extra, keepalive){
+  chain = chain.then(async () => {
+    if(!asg || !recordOn) return;
+    const body = Object.assign(pend, extra || {});
+    resetPend();
+    if(!body.correct && !body.wrong && !body.start && !body.summit) return;
+    setSave('存檔中⋯');
+    try{
+      const r = await rpc('vc_report_run', {p_code:asg.code, p_name:player, p:body}, keepalive);
+      if(r.ok){ setSave('已存檔'); }
+      else if(r.error === 'closed' || r.error === 'expired'){ recordOn = false; setSave(''); toast(r.error === 'expired' ? '作業已經截止，成績不再記錄' : '老師已關閉這份作業，成績不再記錄', 'bad'); }
+      else { mergeBack(body); setSave('存檔失敗，稍後再試', true); }
+    }catch(e){ mergeBack(body); setSave('離線中，稍後再存', true); }
+  });
+  return chain;
+}
+function hasPending(){ return pend.correct || pend.wrong || pend.start || pend.summit; }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && hasPending()) flush(null, true); });
+
+// ---- 開始 ----
+(function(){ const n = store(KEY_NAME); if(n){ $('nameIn').value = n; $('nameHint').textContent = '上次用這個名字。不是你的話，請改成自己的名字。'; } })();
+$('nameIn').oninput = () => { $('nameErr').textContent = ''; $('nameHint').textContent = ''; };
+$('nameIn').addEventListener('keydown', e => { if(e.key === 'Enter') $('goBtn').click(); });
+$('goBtn').onclick = async () => {
+  const n = $('nameIn').value.trim().replace(/\s+/g, ' ');
+  if(!n){ $('nameErr').textContent = '請先輸入你的名字'; $('nameIn').focus(); return; }
+  if(WORDS.length < 4){ $('nameErr').textContent = '這份作業的單字少於 4 個，請告訴老師'; return; }
+  player = n; store(KEY_NAME, n);
+  serverMe = null; serverGhosts = [];
+  if(asg){
+    const b = $('goBtn'); b.disabled = true; b.textContent = '準備中⋯';
+    try{
+      const [me, gh] = await Promise.all([rpc('vc_me', {p_code:asg.code, p_name:player}), rpc('vc_ghosts', {p_code:asg.code, p_name:player})]);
+      serverMe = me && me.ok ? me : null; serverGhosts = Array.isArray(gh) ? gh : [];
+    }catch(e){ $('nameErr').textContent = '連線不穩，這次先用示範影子；成績會在連上網路時補存。'; }
+    b.disabled = false; b.textContent = '開市！';
+  }
+  startRun();
+};
+$('againBtn').onclick = () => { show('sStart'); };
+function show(id){ ['sStart','sGame','sEnd'].forEach(s => $(s).classList.toggle('on', s === id)); window.scrollTo(0, 0); }
+
+function makeGhosts(){
+  const real = serverGhosts.filter(g => g && Array.isArray(g.tl) && g.tl.length > 1).slice(0, 3)
+    .map((g, i) => ({name:String(g.name).slice(0, 8), color:GHOST_COLORS[i], tl:L.extendTimeline(g.tl)}));
+  const fill = CLASSMATES.slice(0, 3 - real.length).map((c, i) => ({name:c.name + (asg ? '·示範' : ''), color:GHOST_COLORS[real.length + i],
+    tl:L.extendTimeline(L.simulate(c.seed + Math.floor(Math.random() * 1000), c.acc, c.sec).tl)}));
+  return real.concat(fill);
+}
+function startRun(){
+  state = L.newState(); bag = []; mods = {}; weights = {}; wrongWords = {}; confWrong = {}; lastIdx = -1; finished = false; myFin = null;
+  ghosts = makeGhosts();
+  totalCorrect = asg && serverMe ? (serverMe.correct || 0) : 0;
+  hwToastShown = totalCorrect >= goal;
+  $('hwGoal').textContent = goal;
+  t0 = performance.now(); myTl = [[0, 0]];
+  resetPend(); if(asg && recordOn){ pend.start = true; }
+  renderDex(); renderBag(); updateHud();
+  $('mkcard').hidden = true; $('qcard').hidden = false;
+  $('quitBtn').classList.remove('sure'); $('quitBtn').textContent = '收攤';
+  show('sGame');
+  clearInterval(tickT); tickT = setInterval(tick, 300); tick();
+  nextQuestion();
+}
+function nowMs(){ return Math.round(performance.now() - t0); }
+
+// ---- 上方：錢、圖鑑、排名 ----
+function updateHud(){
+  $('money').textContent = state.money;
+  $('ownN').textContent = L.ownCount(state);
+  $('hwN').textContent = Math.min(totalCorrect, goal);
+  $('hwStat').title = '累計答對 ' + totalCorrect + ' 題';
+  renderBets();
+}
+function flyMoney(d){
+  if(!d) return;
+  const s = document.createElement('span'); s.className = 'fly';
+  s.textContent = (d > 0 ? '+' : '') + d; s.style.color = d > 0 ? 'var(--bamboo)' : 'var(--bad)';
+  $('moneyBox').appendChild(s); setTimeout(() => s.remove(), 1200);
+}
+function renderDex(newId, target){
+  (target || $('dex')).innerHTML = L.SETS.map(st => {
+    const full = st.goods.every(g => state.own[g]);
+    return '<div class="dset' + (full ? ' full' : '') + '"><div class="sn"><span>' + st.name + '</span><span>' + (full ? '已湊齊' : st.goods.filter(g => state.own[g]).length + '/3') + '</span></div><div class="slots">' +
+      st.goods.map(g => '<div class="slot' + (state.own[g] ? ' own' : '') + (g === newId ? ' new' : '') + '" title="' + L.GOODS[g].name + '">' + icon(g) + '</div>').join('') + '</div></div>';
+  }).join('');
+}
+let lastRankHtml = '';
+function tick(){
+  if(phase === 'idle') return;
+  const t = nowMs(), mine = L.ownCount(state);
+  const rows = [{name:'我', n:mine, me:true, color:'var(--indigo)', fin:myFin}].concat(ghosts.map(g => ({name:g.name, n:L.ghostCount(g, t), color:g.color, done:L.ghostDone(g, t), fz:L.ghostFrozen(g, t)})));
+  rows.sort((a, b) => b.n - a.n || (a.me ? -1 : b.me ? 1 : 0));
+  const h = rows.map((r, i) => '<span class="rk' + (r.me ? ' me' : '') + '"><span class="n">' + (i + 1) + '</span><span class="dot" style="background:' + r.color + '"></span>' + esc(r.name) + '　' + r.n + '/9' +
+    (r.done ? ' <span class="st">湊齊了</span>' : r.fz ? ' <span class="st">休市中</span>' : '') + '</span>').join('');
+  if(h !== lastRankHtml){ $('race').innerHTML = h; lastRankHtml = h; }
+}
+let toastT = 0;
+function toast(text, cls){
+  const t = $('toast'); t.textContent = text; t.className = 'toast show ' + (cls || 'ok');
+  clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast'; }, 1600);
+}
+
+// ---- 道具 ----
+function renderBag(){
+  let h = '<span class="lb">道具</span>';
+  for(let i = 0; i < L.BAG_MAX; i++){
+    const id = bag[i];
+    if(id){ const it = L.TOOLS[id]; h += '<button class="tool' + (mods[id] ? ' on' : '') + '" data-i="' + i + '"' + (phase !== 'bet' ? ' disabled' : '') + '><b>' + it.name + '</b><small>' + it.desc + '</small></button>'; }
+    else h += '<div class="tool empty">空</div>';
+  }
+  $('bag').innerHTML = h;
+  $('bag').querySelectorAll('button.tool').forEach(b => { b.onclick = () => useTool(+b.dataset.i); });
+}
+function useTool(i){
+  if(phase !== 'bet') return;
+  const id = bag[i], t = nowMs();
+  if(id === 'cut'){
+    const gi = L.nearestAhead(ghosts, t, L.ownCount(state));
+    if(gi < 0){ toast('前面沒有影子可以插隊', 'bad'); return; }
+    L.cutGhost(ghosts[gi]); toast('插隊成功！' + ghosts[gi].name + ' 少了 1 件收藏', 'hot');
+  }else if(id === 'rain'){
+    const gi = L.leadGhost(ghosts, t);
+    if(gi < 0){ toast('影子都收攤了，用不到', 'bad'); return; }
+    L.freezeGhost(ghosts[gi], t); toast('午後雷陣雨！' + ghosts[gi].name + ' 休市 15 秒', 'hot');
+  }else{
+    if(mods[id]){ toast('這個道具已經準備好了', 'bad'); return; }
+    mods[id] = true;
+    toast({guard:'護身符：下一次答錯不賠', lens:'放大鏡：選項會少一個錯的', double:'加碼券：答對多賺一半'}[id], 'ok');
+  }
+  bag.splice(i, 1); renderBag(); tick();
+}
+
+// ---- 題目：先下注，再出選項 ----
+function renderBets(){
+  if(phase !== 'bet') return;
+  $('bets').innerHTML = L.BETS.map(b => {
+    const win = mods.double ? Math.round(b.win * 1.5) : b.win;
+    const lose = mods.guard || !b.lose ? '答錯不賠' : '答錯 −' + b.lose;
+    const cant = b.lose > state.money && !mods.guard;
+    return '<button class="bet b' + b.k + (cant ? ' cant' : '') + '" data-k="' + b.k + '"><span class="bx">×' + b.k + '</span><b>' + b.name + '</b><small>答對 +' + win + '<br>' + lose + '</small></button>';
+  }).join('');
+  $('bets').querySelectorAll('.bet').forEach(b => { b.onclick = () => placeBet(+b.dataset.k); });
+}
+function nextQuestion(){
+  const idx = L.pickWord(WORDS, rnd, weights, lastIdx); lastIdx = idx;
+  const type = rnd() < 0.5 ? 'e2c' : 'c2e';
+  q = L.makeQuestion(WORDS, idx, type, rnd);
+  $('qType').textContent = type === 'e2c' ? '英翻中：這個字是什麼意思？' : '中翻英：英文怎麼說？';
+  $('qWord').textContent = q.prompt;
+  $('qWordBox').classList.toggle('long', String(q.prompt).length > 12);
+  $('qWord').lang = type === 'e2c' ? 'en' : 'zh-Hant';
+  $('qSpeak').style.display = type === 'e2c' ? '' : 'none';
+  $('qHint').textContent = '還看不到選項，先想一想你知不知道答案';
+  $('betArea').hidden = false; $('ansArea').hidden = true;
+  if(type === 'e2c') speak(WORDS[idx].en);
+  phase = 'bet'; bet = 0; renderBets(); renderBag(); updateHud();
+}
+$('qSpeak').onclick = () => { if(q) speak(WORDS[q.idx].en, true); };
+function placeBet(k){
+  if(phase !== 'bet') return;
+  const b = L.BETS[k - 1];
+  if(b.lose > state.money && !mods.guard){ toast('錢不夠賠，先小押賺一點', 'bad'); return; }
+  bet = k; phase = 'answer';
+  $('betArea').hidden = true; $('ansArea').hidden = false;
+  $('betPick').className = 'betpick b' + k; $('betPick').style.background = ['', 'var(--bamboobg)', 'var(--indigobg)', 'var(--indigo)'][k];
+  $('betPick').style.color = k === 3 ? '#fff' : ['', 'var(--bamboo)', 'var(--indigo2)'][k];
+  $('betPick').textContent = '你押了：' + b.name + ' ×' + k + (mods.guard ? '（護身符）' : '') + (mods.double ? '（加碼券）' : '');
+  const drop = mods.lens ? L.lensDrop(q, rnd) : -1;
+  if(mods.lens) mods.lens = false;
+  $('opts').innerHTML = q.options.map((o, i) => '<button class="opt' + (String(o).length > 12 ? ' long' : '') + (i === drop ? ' gone' : '') + '" data-i="' + i + '"' + (i === drop ? ' disabled' : '') + (q.type === 'c2e' ? ' lang="en"' : '') + '>' + esc(o) + '</button>').join('');
+  $('opts').querySelectorAll('.opt').forEach(btn => { btn.onclick = () => answer(+btn.dataset.i); });
+  $('qHint').textContent = q.type === 'e2c' ? '選出正確的中文意思' : '選出正確的英文單字';
+  renderBag();
+}
+function answer(i){
+  if(phase !== 'answer') return;
+  phase = 'feedback';
+  const ok = i === q.answer, w = WORDS[q.idx];
+  state = L.settle(state, bet, ok, {guard:mods.guard, double:mods.double});
+  if(ok && mods.double) mods.double = false;
+  const usedGuard = !ok && mods.guard && L.BETS[bet - 1].lose > 0;
+  if(!ok && mods.guard && L.BETS[bet - 1].lose > 0) mods.guard = false;
+  $('opts').querySelectorAll('.opt').forEach((b, k) => { b.disabled = true; if(k === q.answer) b.classList.add('right'); else if(k === i) b.classList.add('wrong'); else b.classList.add('dim'); });
+  flyMoney(state.delta);
+  if(ok){
+    totalCorrect++;
+    toast(state.delta >= 30 ? '漂亮！+' + state.delta + ' 元' : '答對 +' + state.delta + ' 元', state.delta >= 30 ? 'hot' : 'ok');
+    if(q.type === 'c2e') speak(w.en);
+  }else{
+    weights[q.idx] = (weights[q.idx] || 0) + 1; wrongWords[q.idx] = true;
+    if(bet === 3) confWrong[q.idx] = (confWrong[q.idx] || 0) + 1;
+    toast(usedGuard ? '護身符擋下來了，不用賠' : state.delta < 0 ? '答錯 ' + state.delta + ' 元' : '答錯了，小押不賠', 'bad');
+    $('qHint').innerHTML = '正確答案：<b lang="en">' + esc(w.en) + '</b> ＝ <b>' + esc(w.zh) + '</b>';
+    const c = $('qcard'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+    speak(w.en);
+  }
+  updateHud(); renderBag();
+  track(w, ok, bet === 3);
+  if(!hwToastShown && totalCorrect >= goal){ hwToastShown = true; setTimeout(() => toast('作業完成條件達成！可以繼續逛', 'hw'), 1000); }
+  setTimeout(afterAnswer, ok ? L.FEEDBACK_OK : L.FEEDBACK_BAD);
+}
+function afterAnswer(){
+  if(phase !== 'feedback') return;
+  if(L.marketDue(state)) openMarket(); else nextQuestion();
+}
+document.addEventListener('keydown', e => {
+  if(!$('sGame').classList.contains('on') || e.target.tagName === 'INPUT') return;
+  const n = parseInt(e.key, 10);
+  if(phase === 'bet' && n >= 1 && n <= 3) placeBet(n);
+  else if(phase === 'answer' && n >= 1 && n <= 4){ const b = $('opts').children[n - 1]; if(b && !b.disabled) answer(n - 1); }
+});
+
+// ---- 市集 ----
+let offer = null, mkEnd = 0;
+function openMarket(){
+  state = L.openMarket(state); phase = 'market'; renderBag();
+  offer = L.marketOffer(state, rnd); offer.bought = {}; offer.bagUsed = false;
+  $('qcard').hidden = true; $('mkcard').hidden = false;
+  mkEnd = performance.now() + L.MARKET_MS;
+  renderMarket('');
+  clearInterval(mkTimer);
+  mkTimer = setInterval(() => {
+    const left = Math.max(0, mkEnd - performance.now());
+    const bar = $('mkBar'); if(bar) bar.style.width = (left / L.MARKET_MS * 100) + '%';
+    const s = $('mkLeft'); if(s) s.textContent = Math.ceil(left / 1000);
+    if(left <= 0) closeMarket();
+  }, 200);
+}
+function renderMarket(msg, cls){
+  const goods = offer.goods.map((g, i) => {
+    const it = L.GOODS[g.id], st = L.SETS.find(x => x.id === it.set), got = offer.bought['g' + i], poor = !got && state.money < g.price;
+    return '<button class="stall' + (got ? ' done' : poor ? ' poor' : '') + '" data-g="' + i + '"' + (got ? ' disabled' : '') + '>' + (g.sale && !got ? '<span class="sale">特價</span>' : '') + icon(g.id) +
+      '<b>' + it.name + '</b><span class="ss">' + st.name + '</span><span class="pr">' + (got ? '已買' : (g.sale ? '<span class="old">' + it.price + '</span>' : '') + g.price + ' 元') + '</span></button>';
+  }).join('') || '<div class="stall" style="grid-column:1/-1">收藏都買齊了！</div>';
+  const bagPoor = state.money < L.BAG_PRICE;
+  const mystery = '<button class="stall' + (offer.bagUsed ? ' done' : bagPoor ? ' poor' : '') + '" data-m="1"' + (offer.bagUsed ? ' disabled' : '') + '>' + BAG_ICON + '<b>神秘袋</b><span class="ss">可能是收藏，也可能是空袋</span><span class="pr">' + (offer.bagUsed ? '開過了' : L.BAG_PRICE + ' 元') + '</span></button>';
+  const tools = offer.tools.map((id, i) => {
+    const it = L.TOOLS[id], got = offer.bought['t' + i], poor = !got && state.money < it.price;
+    return '<button class="stall tl' + (got ? ' done' : poor ? ' poor' : '') + '" data-t="' + i + '"' + (got ? ' disabled' : '') + '><b>' + it.name + '</b><span class="ss">' + it.desc + '</span><span class="pr">' + (got ? '已買' : it.price + ' 元') + '</span></button>';
+  }).join('');
+  $('mkcard').innerHTML = '<div class="mkhead"><h2>市集開張</h2><span class="sub">身上有 <b>' + state.money + '</b> 元｜<span id="mkLeft">' + Math.ceil(Math.max(0, mkEnd - performance.now()) / 1000) + '</span> 秒後收攤</span></div>' +
+    '<div class="timer"><i id="mkBar"></i></div><div class="stalls">' + goods + '</div><div class="mkrow2">' + mystery + tools + '</div>' +
+    '<div class="mkres ' + (cls || '') + '" id="mkRes">' + (msg || '') + '</div><button class="leave" id="mkLeave">離開市集，繼續答題</button>';
+  const bar = $('mkBar'); bar.style.width = (Math.max(0, mkEnd - performance.now()) / L.MARKET_MS * 100) + '%';
+  $('mkcard').querySelectorAll('[data-g]').forEach(b => { b.onclick = () => buyGood(+b.dataset.g); });
+  $('mkcard').querySelectorAll('[data-t]').forEach(b => { b.onclick = () => buyTool(+b.dataset.t); });
+  $('mkcard').querySelectorAll('[data-m]').forEach(b => { b.onclick = openBag; });
+  $('mkLeave').onclick = closeMarket;
+}
+function afterGain(id, before){
+  const st = L.SETS.find(x => x.id === L.setOf(id));
+  renderDex(id); updateHud(); myTl.push([nowMs(), L.ownCount(state)]); tick();
+  if(state.newSet){ flyMoney(L.SET_BONUS); setTimeout(() => toast(st.name + '湊齊了！獎勵 ' + L.SET_BONUS + ' 元', 'hot'), 300); }
+  if(L.isDone(state)){ myFin = nowMs(); setTimeout(finishWin, 900); return true; }
+  return false;
+}
+function buyGood(i){
+  if(phase !== 'market') return;
+  const g = offer.goods[i];
+  if(offer.bought['g' + i]) return;
+  if(state.money < g.price){ renderMarket('錢不夠，差 ' + (g.price - state.money) + ' 元', 'bad'); return; }
+  const n = L.buyGood(state, g.id, g.price); if(!n) return;
+  state = n; offer.bought['g' + i] = true;
+  renderMarket('買到「' + L.GOODS[g.id].name + '」！', 'good');
+  if(afterGain(g.id)) closeMarket(true);
+}
+function buyTool(i){
+  if(phase !== 'market') return;
+  const id = offer.tools[i];
+  if(offer.bought['t' + i]) return;
+  if(bag.length >= L.BAG_MAX){ renderMarket('道具最多帶 3 個，先用掉一個', 'bad'); return; }
+  if(state.money < L.TOOLS[id].price){ renderMarket('錢不夠，差 ' + (L.TOOLS[id].price - state.money) + ' 元', 'bad'); return; }
+  state = L.buyTool(state, id, bag.length); bag.push(id); offer.bought['t' + i] = true;
+  updateHud(); renderBag(); renderMarket('買了「' + L.TOOLS[id].name + '」，在下注時可以用', 'good');
+}
+function openBag(){
+  if(phase !== 'market' || offer.bagUsed) return;
+  if(state.money < L.BAG_PRICE){ renderMarket('錢不夠開神秘袋', 'bad'); return; }
+  state.money -= L.BAG_PRICE; offer.bagUsed = true;
+  const r = L.mysteryRoll(state, rnd);
+  if(r.kind === 'good'){
+    state = L.gain(state, r.id);
+    renderMarket('哇！袋子裡是「' + L.GOODS[r.id].name + '」', 'good');
+    if(afterGain(r.id)){ closeMarket(true); return; }
+  }else if(r.kind === 'tool'){
+    if(bag.length < L.BAG_MAX){ bag.push(r.id); renderBag(); renderMarket('袋子裡是道具「' + L.TOOLS[r.id].name + '」', 'mid'); }
+    else { state.money += 20; renderMarket('袋子裡是道具，但背包滿了，換成 20 元', 'mid'); }
+  }else{
+    state.money += r.amount; renderMarket('只有一把小米，賣了 ' + r.amount + ' 元', 'bad');
+  }
+  updateHud();
+}
+function closeMarket(silent){
+  if(phase !== 'market') return;
+  clearInterval(mkTimer);
+  if(L.isDone(state)){ phase = 'feedback'; return; }
+  myTl.push([nowMs(), L.ownCount(state)]);
+  $('mkcard').hidden = true; $('qcard').hidden = false;
+  nextQuestion();
+}
+
+// ---- 結束 ----
+$('quitBtn').onclick = function(){
+  if(phase === 'idle') return;
+  if(!this.classList.contains('sure')){ this.classList.add('sure'); this.textContent = '再按一次收攤'; setTimeout(() => { this.classList.remove('sure'); this.textContent = '收攤'; }, 3000); return; }
+  endRun(false);
+};
+function finishWin(){ if(finished) return; if(myFin === null) myFin = nowMs(); endRun(true); }
+function endRun(win){
+  if(finished) return;
+  finished = true; phase = 'idle'; clearInterval(tickT); clearInterval(mkTimer);
+  endedAt = nowMs(); clearTimeout(toastT); $('toast').className = 'toast';
+  if(win) myTl.push([myFin, L.FIN]);
+  if(asg && recordOn) flush(win ? {summit:true, ms:myFin, tl:myTl.slice(0, 800)} : null).then(updateSaveLine);
+  renderEnd(win);
+  show('sEnd');
+}
+function updateSaveLine(){
+  const s = $('saveLine');
+  if(!asg){ s.hidden = true; return; }
+  s.hidden = false;
+  if(!recordOn){ s.textContent = '這份作業已經不記錄成績。'; return; }
+  if(hasPending()){ s.innerHTML = '還有成績沒存到。<button id="retryBtn">重新上傳</button>'; $('retryBtn').onclick = () => flush().then(updateSaveLine); }
+  else s.textContent = '成績已存到老師那裡。';
+}
+function renderEnd(win){
+  $('endTitle').textContent = win ? '三套收藏都湊齊了！' : '收攤了';
+  $('endSub').textContent = win ? '用時 ' + L.fmt(myFin) + (totalCorrect >= goal ? '｜作業完成' : '') : '收藏 ' + L.ownCount(state) + ' / 9' + (totalCorrect >= goal ? '｜作業答對題數已達成' : '｜下次繼續加油');
+  const all = state.correct + state.wrong;
+  $('endNums').innerHTML = '<div class="num">答對<b>' + state.correct + '</b></div><div class="num">答錯<b>' + state.wrong + '</b></div><div class="num">答對率<b>' + (all ? Math.round(state.correct / all * 100) : 0) + '%</b></div>';
+  renderDex(null, $('endDex'));
+  const rows = [{name:player + '（我）', t:win ? myFin : null, n:L.ownCount(state), me:true}].concat(ghosts.map(g => ({name:g.name, t:L.ghostFinish(g), n:L.ghostCount(g, endedAt)})));
+  rows.sort((a, b) => (a.t === null) - (b.t === null) || (a.t || 0) - (b.t || 0) || b.n - a.n);
+  $('finalRank').innerHTML = rows.map((r, i) => '<li' + (r.me ? ' class="me"' : '') + '><span class="pos">' + (i + 1) + '</span>' + esc(r.name) + '<span class="tm">' + (r.t === null ? r.n + '/9 件' : L.fmt(r.t)) + '</span></li>').join('');
+  $('endNote').textContent = asg ? (ghosts.some(g => !/示範/.test(g.name)) ? '影子是同學在這份作業最快湊齊的紀錄。' : '目前還沒有同學湊齊，先用示範影子陪你比。') : '練習模式的影子是示範紀錄。';
+  const cw = Object.keys(confWrong).map(Number);
+  $('confList').innerHTML = cw.length ? cw.map(i => '<span lang="en">' + esc(WORDS[i].en) + '　' + esc(WORDS[i].zh) + '</span>').join('') : '<span class="z">沒有！你的把握都很準。</span>';
+  const ww = Object.keys(wrongWords).map(Number);
+  $('wrongList').innerHTML = ww.length ? ww.map(i => '<span lang="en">' + esc(WORDS[i].en) + '　' + esc(WORDS[i].zh) + '</span>').join('') : '<span class="z">一題都沒錯！</span>';
+  updateSaveLine();
+}
+
+$('goalTxt').textContent = goal;
+init();
+window.__market = {get state(){ return state; }, set state(v){ state = v; }, get phase(){ return phase; }, get ghosts(){ return ghosts; }, get bag(){ return bag; }, get q(){ return q; }, openMarket, nowMs};
+}
+</script>
+</body>
+</html>
