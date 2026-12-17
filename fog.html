@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>霧中山徑</title>
+<meta name="claude:search" content="英語單字霧中山徑遊戲：夜晚霧中的步道視角，答對往前走，答錯的單字變成霧精跟在身邊，霧越濃越看不清岔路路牌和選項；岔路可選營火驅霧（重答錯字）、寶物（連對三題開寶箱拿道具）或限時中翻英挑戰；終點守山者專考今天答錯的字，答對六題走出霧。深靛夜色配螢火黃綠。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;
+  --bg:#121A2A; --panel:#1B2538; --card:#24304A; --card2:#2C3A57; --line:#3A4866; --ink:#EEF3E6; --muted:#A9B6C9;
+  --glow:#C0DD97; --good:#97C459; --gooddk:#173404; --lamp:#FAC775; --lampdk:#412402; --bad:#F09595; --badbg:#4A2230; --fogc:#8FA3B8; --r:14px;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:18px;line-height:1.6;color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;color:inherit;background:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.band{height:6px;background:linear-gradient(90deg,#0C447C,#3B6D11,#0C447C)}
+.screen{display:none}
+.screen.on{display:block}
+.wrap{max-width:980px;margin:0 auto;padding:16px 16px 28px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:var(--r);padding:20px 22px}
+.card h2{margin:0 0 12px;font-size:23px;font-weight:700}
+.toast{position:fixed;left:50%;top:72px;transform:translateX(-50%) scale(.85);opacity:0;padding:8px 20px;border-radius:999px;font-weight:900;font-size:22px;pointer-events:none;transition:all .25s;white-space:nowrap;z-index:20;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+.toast.ok{background:#27500A;color:#EAF3DE;border:2px solid var(--good)}
+.toast.hot{background:#633806;color:#FAEEDA;border:2px solid var(--lamp)}
+.toast.bad{background:var(--badbg);color:#FCEBEB;border:2px solid var(--bad)}
+.toast.hw{background:#0C447C;color:#E6F1FB;border:2px solid #85B7EB}
+@keyframes slip{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes pop{0%{transform:scale(.92);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes twinkle{0%,100%{opacity:.15}50%{opacity:1}}
+@keyframes drift{0%{transform:translateX(-40px)}100%{transform:translateX(40px)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes walk{0%{stroke-dashoffset:0}100%{stroke-dashoffset:-60}}
+@keyframes flame{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.15)}}
+.shake{animation:slip .35s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 開始畫面 */
+.hero{text-align:center;padding:16px 0 4px}
+.hero h1{font-size:46px;font-weight:900;margin:0;letter-spacing:2px;line-height:1.2}
+.hero h1 span{color:var(--glow)}
+.hero p{margin:6px 0 0;color:var(--muted);font-size:19px}
+.startgrid{display:grid;gap:18px;margin-top:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.startgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+label.lbl{display:block;font-weight:500;margin:4px 0 8px}
+input.name{width:100%;font-size:24px;padding:12px 16px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-family:inherit;color:var(--ink)}
+input.name:focus{outline:none;border-color:var(--glow)}
+.namehint{color:var(--muted);font-size:16px;margin-top:4px}
+.err{color:var(--bad);font-size:17px;min-height:26px;margin-top:4px}
+.big{display:block;width:100%;margin-top:14px;padding:16px;font-size:26px;font-weight:700;color:var(--gooddk);background:var(--good);border-radius:14px;box-shadow:0 5px 0 #3B6D11}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #3B6D11}
+.big:disabled{opacity:.5}
+.rules{margin:0;padding:0;list-style:none}
+.rules li{display:flex;gap:12px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
+.rules li:last-child{border-bottom:none}
+.tag{flex:none;min-width:76px;text-align:center;font-weight:700;font-size:16px;padding:3px 8px;border-radius:8px}
+.t-ok{background:#27500A;color:#EAF3DE}.t-bad{background:var(--badbg);color:#FCEBEB}.t-camp{background:#633806;color:#FAEEDA}.t-fog{background:#3A4866;color:#E6F1FB}.t-end{background:#0C447C;color:#E6F1FB}
+.hwbox{margin-top:12px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 14px;font-size:17px}
+.hwbox b{color:var(--glow)}
+.asg{max-width:860px;margin:14px auto 0;background:var(--panel);border:2px solid var(--glow);border-radius:var(--r);padding:14px 18px;font-size:18px;line-height:1.55}
+.asg:empty{display:none}
+.asg .at{font-size:24px;font-weight:900}
+.asg .meta{color:var(--muted)}
+.asg .warn{margin-top:6px;color:var(--bad);font-weight:700}
+.asg.err{border-color:var(--bad)}
+.asg button{margin-top:8px;padding:8px 18px;font-weight:700;background:var(--good);color:var(--gooddk);border-radius:10px}
+.asg a,.alt a{color:var(--lamp);font-weight:700}
+.alt{text-align:center;margin-top:18px;color:var(--muted);font-size:17px}
+
+/* 遊戲畫面（方案 B：上方步道視角，下方答題） */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.stat{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:3px 12px;font-size:15px;line-height:1.35;color:var(--muted)}
+.stat b{display:block;font-size:20px;color:var(--ink)}
+.stat.fog2 b{color:var(--bad)}
+.sp{flex:1}
+.ibtn{width:48px;height:48px;border-radius:12px;background:var(--panel);border:2px solid var(--line);display:flex;align-items:center;justify-content:center}
+.quit{padding:8px 14px;border-radius:12px;background:var(--panel);border:2px solid var(--line);font-weight:700;font-size:17px;color:var(--muted)}
+.quit.sure{background:var(--bad);border-color:var(--bad);color:#2C0A0A}
+.chip{font-size:15px;padding:3px 10px;border-radius:999px;background:#27500A;color:#EAF3DE;font-weight:700}
+.chip.bad{background:var(--badbg);color:#FCEBEB}
+.track{position:relative;height:34px;margin:2px 6px 8px}
+.track .ln{position:absolute;left:0;right:0;top:15px;height:4px;border-radius:2px;background:var(--line)}
+.track .ln i{display:block;height:100%;background:var(--glow);border-radius:2px;width:0;transition:width .4s}
+.track .mk{position:absolute;top:9px;width:16px;height:16px;margin-left:-8px;border-radius:4px;transform:rotate(45deg);background:var(--panel);border:2px solid var(--line)}
+.track .mk.g{border-color:var(--lamp);background:#412402}
+.track .dt{position:absolute;top:6px;width:22px;height:22px;margin-left:-11px;border-radius:50%;border:3px solid var(--bg);transition:left .4s;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#121A2A}
+.track .dt.me{z-index:3;width:26px;height:26px;margin-left:-13px;top:4px;background:var(--glow)}
+.scene{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--line);background:#141C2C}
+.scene svg{display:block;width:100%;height:clamp(170px,30vh,270px)}
+.scene .where{position:absolute;left:12px;top:10px;background:rgba(18,26,42,.8);border:1px solid var(--line);border-radius:999px;padding:2px 14px;font-weight:700;font-size:17px}
+.scene .fogtxt{position:absolute;right:12px;top:10px;background:rgba(18,26,42,.8);border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:16px;color:var(--muted)}
+.fireflies circle{animation:twinkle 2.6s infinite}
+.fogband{animation:drift 9s ease-in-out infinite alternate}
+.fogband.b2{animation-duration:13s;animation-direction:alternate-reverse}
+.spirit{animation:bob 2.4s ease-in-out infinite}
+.walking{animation:walk .5s linear}
+.flame{transform-origin:center bottom;transform-box:fill-box;animation:flame .6s ease-in-out infinite}
+.lantern{transition:transform .5s}
+.spiritbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;min-height:32px}
+.spiritbar .lb{color:var(--muted);font-size:16px;font-weight:700}
+.spiritbar span.w{background:#2A2F3F;border:2px solid #4B5670;border-radius:999px;padding:0 12px;font-size:17px;color:#D3DCEA}
+.spiritbar .none{color:var(--muted);font-size:16px}
+.panel{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:14px 18px;text-align:center;position:relative}
+.ptitle{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.qtype{display:inline-block;font-size:16px;font-weight:700;padding:2px 12px;border-radius:999px;background:var(--card2);color:var(--glow)}
+.ctx{font-size:16px;font-weight:700;padding:2px 12px;border-radius:999px}
+.ctx.path{background:#27500A;color:#EAF3DE}.ctx.camp{background:#633806;color:#FAEEDA}.ctx.chest{background:#3C3489;color:#EEEDFE}.ctx.trial{background:#0C447C;color:#E6F1FB}.ctx.guard{background:#4A2230;color:#FCEBEB}
+.qword{font-size:52px;font-weight:900;line-height:1.2;margin:8px 0 4px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;word-break:break-word}
+.qword.long{font-size:38px}
+.spk{width:50px;height:50px;border-radius:50%;background:var(--card);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.spk svg{width:26px;height:26px}
+.qhint{color:var(--muted);min-height:30px;font-size:18px;margin-top:6px}
+.qhint b{color:var(--lamp)}
+.tbar{height:8px;background:var(--card);border-radius:999px;overflow:hidden;max-width:640px;margin:4px auto 8px}
+.tbar i{display:block;height:100%;width:100%;background:var(--lamp)}
+.optwrap{position:relative;max-width:760px;margin:0 auto}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opt{background:var(--card);border:3px solid var(--line);border-radius:14px;padding:14px 10px;font-size:28px;font-weight:700;min-height:76px;line-height:1.25;word-break:break-word}
+.opt.long{font-size:22px}
+.opt:active{transform:scale(.98)}
+.opt.right{background:#27500A;border-color:var(--good);color:#EAF3DE}
+.opt.wrong{background:var(--badbg);border-color:var(--bad);color:#FCEBEB}
+.opt.dim{opacity:.35}
+.cover{position:absolute;inset:-4px;border-radius:16px;background:rgba(143,163,184,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#1B2538;font-weight:900;font-size:22px}
+.cover small{font-size:16px;font-weight:500}
+.forks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:8px}
+.fork{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;animation:pop .25s}
+.fork svg{width:56px;height:56px}
+.fork b{font-size:22px}
+.fork small{font-size:15px;color:var(--muted);line-height:1.35}
+.fork.camp{border-color:#BA7517}.fork.chest{border-color:#7F77DD}.fork.trial{border-color:#378ADD}
+.fork.hid{border-style:dashed;border-color:var(--fogc)}
+.fork.hid b{font-size:30px;color:var(--fogc)}
+.fork:active{transform:scale(.97)}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:8px}
+.pick button{background:var(--card);border:3px solid #7F77DD;border-radius:14px;padding:12px 8px;text-align:center}
+.pick b{display:block;font-size:21px;color:var(--lamp)}
+.pick small{display:block;font-size:15px;color:var(--muted);line-height:1.35}
+.skip{margin-top:10px;padding:8px 18px;border-radius:10px;border:2px solid var(--line);color:var(--muted);font-weight:700}
+.bag{display:flex;gap:10px;margin-top:10px;align-items:stretch}
+.bag .lb{align-self:center;font-weight:700;color:var(--muted);font-size:16px;writing-mode:vertical-rl;letter-spacing:2px}
+.tool{flex:1;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 10px;text-align:left;min-height:62px}
+.tool b{display:block;font-size:18px;color:var(--lamp)}
+.tool small{display:block;font-size:15px;color:var(--muted);line-height:1.3}
+.tool.empty{border-style:dashed;color:#5F6E89;display:flex;align-items:center;justify-content:center;font-size:15px}
+.tool:disabled{opacity:.45}
+.tool.on{border-color:var(--glow);background:#27321F}
+@media(max-width:620px){
+  .toast{top:120px;font-size:19px}
+  .qword{font-size:42px} .qword.long{font-size:30px}
+  .opt{font-size:23px;min-height:66px} .opt.long{font-size:19px}
+  .forks,.pick{gap:6px} .fork b{font-size:19px} .fork small,.pick small{font-size:13px} .fork svg{width:44px;height:44px}
+  .hero h1{font-size:38px} .endhead h1{font-size:30px}
+  .tool small{display:none}
+}
+/* 結束畫面 */
+.endgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.endgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.endhead{text-align:center;margin:6px 0 14px}
+.endhead h1{margin:0;font-size:40px;font-weight:900;color:var(--glow)}
+.endhead p{margin:4px 0 0;color:var(--muted)}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed var(--line);font-size:19px}
+.rank li.me{font-weight:900;color:var(--glow)}
+.rank .pos{width:32px;height:32px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:900}
+.rank li.me .pos{background:var(--glow);color:#121A2A}
+.rank .tm{margin-left:auto;font-variant-numeric:tabular-nums}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.num{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px;text-align:center;font-size:15px;color:var(--muted)}
+.num b{display:block;font-size:26px;color:var(--ink)}
+.wl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.wl span{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:2px 10px;font-size:18px}
+.wl.hot span{border-color:var(--bad);background:var(--badbg)}
+.wl span.z{color:var(--muted);font-size:16px;border:none;background:none;padding:0}
+.card h3{margin:14px 0 6px;font-size:19px}
+.card .sub{margin:-4px 0 8px;color:var(--muted);font-size:16px}
+.endbtns{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.endbtns button,.endbtns a{flex:1;min-width:200px;text-align:center;padding:14px;font-size:22px;font-weight:700;border-radius:14px;text-decoration:none}
+.again{background:var(--good);color:var(--gooddk);box-shadow:0 4px 0 #3B6D11}
+.home{background:var(--panel);border:2px solid var(--line);color:var(--ink)}
+.saveline{margin-top:10px;text-align:center;color:var(--muted);font-size:17px}
+.saveline button{margin-left:8px;padding:4px 14px;border-radius:10px;background:var(--good);color:var(--gooddk);font-weight:700}
+</style>
+</head>
+<body>
+<div class="band"></div>
+<div class="toast" id="toast"></div>
+
+<section id="sStart" class="screen on">
+  <div class="wrap">
+    <div class="hero">
+      <h1>霧中<span>山徑</span></h1>
+      <p>答對往前走，答錯的字會變成霧精跟著你</p>
+    </div>
+    <div class="asg" id="asgBox"></div>
+    <div class="startgrid">
+      <div class="card">
+        <h2>準備上路</h2>
+        <label class="lbl" for="nameIn">你的名字</label>
+        <input id="nameIn" class="name" maxlength="20" placeholder="輸入你的姓名" autocomplete="off">
+        <div class="namehint" id="nameHint"></div>
+        <div class="err" id="nameErr"></div>
+        <button class="big" id="goBtn">出發！</button>
+        <div class="hwbox">本次作業：<b>走出霧</b> 或 <b>累計答對 <span id="goalTxt">40</span> 題</b>，達成其中一項就完成。</div>
+      </div>
+      <div class="card">
+        <h2>怎麼玩</h2>
+        <ul class="rules">
+          <li><span class="tag t-ok">答對</span><span>往前走一步，4 段山徑，每段 11 步</span></li>
+          <li><span class="tag t-bad">答錯</span><span>那個字變成<b>霧精</b>跟著你，霧會越來越濃</span></li>
+          <li><span class="tag t-fog">霧太濃</span><span>3 隻：看不清岔路路牌；6 隻：要先撥開霧才看得到選項</span></li>
+          <li><span class="tag t-camp">岔路</span><span>營火（重答錯字趕走霧精）、寶物（連對 3 題拿道具）、挑戰（限時，答對多走步）</span></li>
+          <li><span class="tag t-end">守山者</span><span>終點專考你今天答錯的字，答對 6 題就走出霧</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="alt">想玩別的？<a href="climb.html">獨立山登頂賽</a>｜<a href="market.html">信心市集</a>（練習模式）</p>
+  </div>
+</section>
+
+<section id="sGame" class="screen">
+  <div class="wrap">
+    <div class="top">
+      <div class="stat" id="fogStat">霧精<b><span id="fogN">0</span> 隻</b></div>
+      <div class="stat">路程<b><span id="progN">0</span> / <span id="progMax">50</span></b></div>
+      <div class="stat">作業答對<b><span id="hwN">0</span> / <span id="hwGoal">40</span></b></div>
+      <span class="sp"></span>
+      <span class="chip" id="saveChip" hidden></span>
+      <button class="ibtn" id="soundBtn" aria-label="聲音開關" aria-pressed="true"></button>
+      <button class="quit" id="quitBtn">休息</button>
+    </div>
+    <div class="track" id="track"></div>
+    <div class="scene" id="scene">
+      <svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" id="sceneSvg">
+        <rect width="800" height="300" fill="#141C2C"/>
+        <circle cx="660" cy="52" r="20" fill="#EAF3DE" opacity=".85"/>
+        <path d="M0 150 L120 90 L220 130 L330 70 L430 125 L540 80 L660 130 L800 95 L800 170 L0 170Z" fill="#1C2740"/>
+        <path d="M0 165 L90 125 L200 155 L300 118 L400 150 L520 112 L640 150 L760 120 L800 135 L800 180 L0 180Z" fill="#202D48"/>
+        <rect y="168" width="800" height="132" fill="#18233A"/>
+        <g id="pathMain">
+          <path d="M250 300 L388 168 L412 168 L550 300Z" fill="#33415C"/>
+          <path id="stones" d="M400 300 L400 172" stroke="#4F607E" stroke-width="10" stroke-dasharray="14 16" fill="none"/>
+        </g>
+        <g id="pathFork" style="display:none">
+          <path d="M250 300 L380 210 L420 210 L550 300Z" fill="#33415C"/>
+          <path d="M385 212 L250 168 L268 166 L398 210Z" fill="#33415C"/>
+          <path d="M392 210 L394 168 L406 168 L408 210Z" fill="#33415C"/>
+          <path d="M402 210 L532 166 L550 168 L415 212Z" fill="#33415C"/>
+          <g id="signs"></g>
+        </g>
+        <g id="nodeArt"></g>
+        <g fill="#0D1420">
+          <path d="M0 300 L0 120 L30 70 L60 130 L45 130 L80 175 L60 175 L110 240 L90 240 L140 300Z"/>
+          <path d="M800 300 L800 110 L770 60 L740 125 L755 125 L715 180 L738 180 L685 245 L705 245 L650 300Z"/>
+          <path d="M150 190 L170 150 L190 190Z M175 205 L196 160 L218 205Z M600 195 L622 150 L644 195Z M628 208 L648 168 L668 208Z"/>
+        </g>
+        <g id="lanterns"></g>
+        <g class="fireflies" fill="#C0DD97">
+          <circle cx="120" cy="210" r="3"/><circle cx="210" cy="160" r="2.5" style="animation-delay:.6s"/><circle cx="300" cy="235" r="2.5" style="animation-delay:1.2s"/>
+          <circle cx="520" cy="180" r="3" style="animation-delay:.3s"/><circle cx="610" cy="240" r="2.5" style="animation-delay:1.8s"/><circle cx="700" cy="190" r="3" style="animation-delay:.9s"/>
+          <circle cx="455" cy="140" r="2" style="animation-delay:2.1s"/><circle cx="350" cy="120" r="2" style="animation-delay:1.5s"/>
+        </g>
+        <g id="fog" style="pointer-events:none">
+          <rect class="fogband" x="-60" y="120" width="920" height="70" rx="35" fill="#8FA3B8" opacity="0"/>
+          <rect class="fogband b2" x="-60" y="175" width="920" height="80" rx="40" fill="#8FA3B8" opacity="0"/>
+          <rect class="fogband" x="-60" y="60" width="920" height="90" rx="45" fill="#8FA3B8" opacity="0"/>
+          <rect x="0" y="0" width="800" height="300" fill="#8FA3B8" opacity="0" id="fogWash"/>
+        </g>
+        <g id="spirits"></g>
+      </svg>
+      <div class="where" id="where">第 1 段</div>
+      <div class="fogtxt" id="fogTxt">天氣晴朗</div>
+    </div>
+    <div class="spiritbar" id="spiritBar"></div>
+    <div class="panel" id="panel"></div>
+    <div class="bag" id="bag"></div>
+  </div>
+</section>
+
+<section id="sEnd" class="screen">
+  <div class="wrap">
+    <div class="endhead"><h1 id="endTitle">走出霧了！</h1><p id="endSub"></p></div>
+    <div class="endgrid">
+      <div class="card">
+        <h2>這一趟</h2>
+        <div class="nums" id="endNums"></div>
+        <h2 style="margin-top:12px">誰先走出霧</h2>
+        <ol class="rank" id="finalRank"></ol>
+        <p class="saveline" id="endNote"></p>
+      </div>
+      <div class="card">
+        <h2>要再看一次的字</h2>
+        <h3>重考還是答錯</h3>
+        <p class="sub">在營火或守山者那裡重考，還是答錯的字。最需要再背一次。</p>
+        <div class="wl hot" id="retryList"></div>
+        <h3>還跟著你的霧精</h3>
+        <div class="wl" id="spiritList"></div>
+        <h3>這一趟答錯的字</h3>
+        <div class="wl" id="wrongList"></div>
+        <div class="saveline" id="saveLine" hidden></div>
+      </div>
+    </div>
+    <div class="endbtns"><button class="again" id="againBtn">再走一次</button><a class="home" href="./">回作業入口</a></div>
+  </div>
+</section>
+
+<script id="logic">
+var Logic = (function(){
+  // ---- 路線：4 段山徑，每段 11 步；前 3 段走完遇到岔路，第 4 段走完遇到守山者，答對 6 題走出霧 ----
+  var SEG_LEN = 11, SEGS = 4, GUARD_NEED = 6, FIN = SEG_LEN * SEGS + GUARD_NEED, GOAL = 40;
+  var FOG_HIDE = 3, FOG_COVER = 6, BAG_MAX = 3;
+  var CHALLENGE_N = 5, CHALLENGE_MS = 9000, CHEST_TRIES = 6, CHEST_NEED = 3, CAMP_MAX = 6;
+  var FEEDBACK_OK = 900, FEEDBACK_BAD = 1800, FREEZE_MS = 12000, BACK_STEPS = 3;
+  var NODES = {
+    camp:{name:'營火', desc:'把霧精的字重答一次，答對就趕走它'},
+    chest:{name:'寶物', desc:'連續答對 3 題打開寶箱，拿一個道具'},
+    trial:{name:'挑戰', desc:'限時中翻英 5 題，答對一題多走一步'}
+  };
+  var TOOLS = {
+    torch:{name:'火把', desc:'看清下一個岔路的路牌'},
+    whistle:{name:'竹哨', desc:'立刻趕走一隻霧精'},
+    charm:{name:'護身符', desc:'下一次答錯不會生出霧精'},
+    sandal:{name:'疾行草鞋', desc:'接下來 3 次答對，每次走 2 步'},
+    jar:{name:'霧瓶', desc:'最前面的影子困在霧裡 12 秒'},
+    detour:{name:'繞路牌', desc:'前面最近的影子退 3 步'}
+  };
+  var TOOL_IDS = ['torch','whistle','charm','sandal','jar','detour'];
+
+  function rng(seed){
+    var s = seed >>> 0 || 1;
+    return function(){ s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function shuffle(arr, r){
+    var a = arr.slice();
+    for(var i=a.length-1;i>0;i--){ var j=Math.floor(r()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+    return a;
+  }
+  function newState(){ return {p:0, forks:0, guard:0, spirits:[], correct:0, wrong:0, streak:0, sandal:0, charm:false, bonus:0, chased:0}; }
+  function copy(s){ var n = {}; for(var k in s) n[k] = Array.isArray(s[k]) ? s[k].slice() : s[k]; return n; }
+  function cap(s){ return Math.min(SEGS, s.forks + 1) * SEG_LEN; }
+  function atFork(s){ return s.forks < SEGS - 1 && s.p >= (s.forks + 1) * SEG_LEN; }
+  function atGuardian(s){ return s.p >= SEGS * SEG_LEN; }
+  function progress(s){ return s.p + s.guard; }
+  function isDone(s){ return s.guard >= GUARD_NEED; }
+  function hwDone(s, totalCorrect, goal){ return isDone(s) || totalCorrect >= (goal || GOAL); }
+  function fog(s){ return s.spirits.length; }
+  function fogStage(s){ var f = fog(s); return f >= FOG_COVER ? 2 : f >= FOG_HIDE ? 1 : 0; }
+
+  // 霧精：答錯的字變成霧精（同一個字只會有一隻）；護身符可以擋一次
+  function addSpirit(n, idx){
+    if(n.charm){ n.charm = false; n.blocked = true; return n; }
+    if(n.spirits.indexOf(idx) < 0) n.spirits.push(idx);
+    return n;
+  }
+  function removeSpirit(n, idx){ var k = n.spirits.indexOf(idx); if(k >= 0){ n.spirits.splice(k, 1); n.chased++; } return n; }
+  // 一般山徑答題：答對前進（不會越過岔路），答錯生霧精
+  function walk(s, ok, idx){
+    var n = copy(s); n.blocked = false; n.moved = 0;
+    if(ok){
+      var g = n.sandal > 0 ? 2 : 1; if(n.sandal > 0) n.sandal--;
+      var before = n.p; n.p = Math.min(cap(n), n.p + g); n.moved = n.p - before;
+      n.correct++; n.streak++;
+    }else{ n.wrong++; n.streak = 0; addSpirit(n, idx); }
+    return n;
+  }
+  // 事件裡的題目：只記對錯，不前進
+  function plain(s, ok, idx, spawn){
+    var n = copy(s); n.blocked = false;
+    if(ok){ n.correct++; n.streak++; } else { n.wrong++; n.streak = 0; if(spawn !== false) addSpirit(n, idx); }
+    return n;
+  }
+  // 營火：重答霧精的字，答對就趕走；答錯霧精留著
+  function campAnswer(s, ok, idx){ var n = plain(s, ok, idx, false); if(ok) removeSpirit(n, idx); return n; }
+  function campList(s){ return s.spirits.slice(0, CAMP_MAX); }
+  // 挑戰：答對累積額外步數，岔路結束時一起走
+  function trialAnswer(s, ok, idx){ var n = plain(s, ok, idx); if(ok) n.bonus++; return n; }
+  function resolveFork(s){ var n = copy(s); n.forks++; n.p = Math.min(cap(n), n.p + n.bonus); n.bonus = 0; return n; }
+  // 守山者：答對加一關，答錯多一隻霧精
+  function guardAnswer(s, ok, idx){ var n = plain(s, ok, idx); if(ok) n.guard++; return n; }
+  // 守山者出題順序：還跟著的霧精 → 今天答錯過的字 → 其他字
+  function guardQueue(s, wrongSet, nWords, r){
+    var out = s.spirits.slice();
+    shuffle(Object.keys(wrongSet).map(Number), r).forEach(function(i){ if(out.indexOf(i) < 0) out.push(i); });
+    shuffle(Array.from({length:nWords}, function(_, i){ return i; }), r).forEach(function(i){ if(out.indexOf(i) < 0) out.push(i); });
+    return out;
+  }
+  function forkOptions(r){ return shuffle(['camp','chest','trial'], r); }
+  function useTool(s, id){
+    var n = copy(s);
+    if(id === 'whistle'){ if(!n.spirits.length) return null; n.spirits.shift(); n.chased++; }
+    else if(id === 'charm'){ if(n.charm) return null; n.charm = true; }
+    else if(id === 'sandal'){ n.sandal += 3; }
+    return n;
+  }
+  function chestOffer(r){ return shuffle(TOOL_IDS, r).slice(0, 3); }
+
+  function pickWeighted(list, w, r, skip){
+    var sum = 0, i;
+    for(i=0;i<list.length;i++) if(list[i] !== skip) sum += w[i];
+    var x = r() * sum;
+    for(i=0;i<list.length;i++){ if(list[i] === skip) continue; x -= w[i]; if(x < 0) return list[i]; }
+    for(i=list.length-1;i>=0;i--) if(list[i] !== skip) return list[i];
+  }
+  function pickWord(words, r, weights, lastIdx){
+    var list = [], w = [];
+    for(var i=0;i<words.length;i++){ list.push(i); w.push(1 + (weights[i] || 0) * 2); }
+    return pickWeighted(list, w, r, words.length > 1 ? lastIdx : -999);
+  }
+  function makeQuestion(words, idx, type, r){
+    var key = type === 'e2c' ? 'zh' : 'en', seen = {}, others = [], pool = [];
+    seen[String(words[idx][key]).trim()] = 1;
+    for(var i=0;i<words.length;i++) if(i!==idx) pool.push(i);
+    pool = shuffle(pool, r);
+    for(var j=0;j<pool.length && others.length<3;j++){
+      var tx = String(words[pool[j]][key]).trim();
+      if(!seen[tx]){ seen[tx] = 1; others.push(pool[j]); }
+    }
+    var choiceIdx = shuffle([idx].concat(others), r);
+    return { idx:idx, type:type, prompt: type === 'e2c' ? words[idx].en : words[idx].zh,
+      options: choiceIdx.map(function(k){ return words[k][key]; }), answer: choiceIdx.indexOf(idx) };
+  }
+
+  // ---- 影子：紀錄是 [毫秒, 路程]，路程 0～37 ----
+  function posAt(tl, t){ var p = 0; for(var i=0;i<tl.length;i++){ if(tl[i][0] <= t) p = tl[i][1]; else break; } return p; }
+  function extendTimeline(tl){
+    var out = tl.slice(), last = out[out.length-1];
+    if(!last || last[1] <= 0) return out;
+    var per = Math.max(4000, Math.round(last[0] / last[1])), t = last[0], p = last[1];
+    while(p < FIN + BACK_STEPS * 4){ t += per; p += 1; out.push([t, p]); }
+    return out;
+  }
+  function ghostTime(g, t){ var lost = 0; (g.fz || []).forEach(function(f){ if(t > f[0]) lost += Math.min(t, f[1]) - f[0]; }); return t - lost; }
+  function ghostRaw(g, t){ return posAt(g.tl, ghostTime(g, t)) - (g.pen || 0); }
+  function ghostPos(g, t){ return Math.max(0, Math.min(FIN, ghostRaw(g, t))); }
+  function ghostDone(g, t){ return ghostRaw(g, t) >= FIN; }
+  function ghostFrozen(g, t){ return (g.fz || []).some(function(f){ return t >= f[0] && t < f[1]; }); }
+  function freezeGhost(g, t){ g.fz = (g.fz || []).concat([[t, t + FREEZE_MS]]); }
+  function pushBack(g){ g.pen = Math.min(BACK_STEPS * 4, (g.pen || 0) + BACK_STEPS); }
+  function ghostFinish(g){
+    var lo = 0, hi = 3600000;
+    if(!ghostDone(g, hi)) return null;
+    while(hi - lo > 200){ var m = (lo + hi) >> 1; if(ghostDone(g, m)) hi = m; else lo = m; }
+    return hi;
+  }
+  function leadGhost(gs, t){ var best = -1, bi = -1; gs.forEach(function(g, i){ var p = ghostRaw(g, t); if(!ghostDone(g, t) && p > best){ best = p; bi = i; } }); return bi; }
+  function nearestAhead(gs, t, mine){
+    var best = 1e9, bi = -1;
+    gs.forEach(function(g, i){ var p = ghostPos(g, t); if(!ghostDone(g, t) && p > mine && p < best){ best = p; bi = i; } });
+    return bi;
+  }
+
+  // 依答對率模擬一位玩家走完全程（用來產生示範影子、調整難度）
+  function simulate(seed, acc, sec){
+    var r = rng(seed), s = newState(), t = 0, tl = [[0, 0]], q = 0, nW = 20, wrongSet = {};
+    function ask(){ q++; t += Math.round(sec * (0.6 + r() * 0.8) * 1000) + (fogStage(s) === 2 ? 900 : 0); var ok = r() < acc; t += ok ? FEEDBACK_OK : FEEDBACK_BAD; return ok; }
+    function rec(){ var p = progress(s); if(p !== tl[tl.length-1][1]) tl.push([t, p]); }
+    while(!isDone(s) && q < 600){
+      if(atFork(s)){
+        t += 3000;
+        var hidden = fogStage(s) >= 1, c = hidden ? forkOptions(r)[0] : (fog(s) >= 3 ? 'camp' : (r() < 0.5 ? 'chest' : 'trial'));
+        if(c === 'camp'){ campList(s).forEach(function(i){ var ok = ask(); s = campAnswer(s, ok, i); if(!ok) wrongSet[i] = 1; }); }
+        else if(c === 'chest'){ var run = 0; for(var k=0;k<CHEST_TRIES && run<CHEST_NEED;k++){ var i = Math.floor(r()*nW), ok = ask(); s = plain(s, ok, i); if(ok) run++; else { run = 0; wrongSet[i] = 1; } } if(run >= CHEST_NEED) s.sandal += 3; t += 2000; }
+        else { for(var k2=0;k2<CHALLENGE_N;k2++){ var i2 = Math.floor(r()*nW), ok2 = r() < acc * 0.92; q++; t += Math.round(Math.min(CHALLENGE_MS, sec * 1.1 * (0.6 + r() * 0.8) * 1000)) + (ok2 ? FEEDBACK_OK : FEEDBACK_BAD); s = trialAnswer(s, ok2, i2); if(!ok2) wrongSet[i2] = 1; } }
+        s = resolveFork(s); rec(); continue;
+      }
+      if(atGuardian(s)){
+        var qu = guardQueue(s, wrongSet, nW, r), j = 0;
+        while(!isDone(s) && q < 600){ var gi = qu[j++ % qu.length], ok3 = ask(); s = guardAnswer(s, ok3, gi); rec(); }
+        break;
+      }
+      var wi = Math.floor(r()*nW), ok4 = ask(); s = walk(s, ok4, wi); if(!ok4) wrongSet[wi] = 1; rec();
+    }
+    return {tl:tl, t:t, q:q, s:s};
+  }
+  function fmt(ms){ var s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  return {SEG_LEN:SEG_LEN, SEGS:SEGS, GUARD_NEED:GUARD_NEED, FIN:FIN, GOAL:GOAL, FOG_HIDE:FOG_HIDE, FOG_COVER:FOG_COVER, BAG_MAX:BAG_MAX,
+    CHALLENGE_N:CHALLENGE_N, CHALLENGE_MS:CHALLENGE_MS, CHEST_TRIES:CHEST_TRIES, CHEST_NEED:CHEST_NEED, CAMP_MAX:CAMP_MAX,
+    FEEDBACK_OK:FEEDBACK_OK, FEEDBACK_BAD:FEEDBACK_BAD, FREEZE_MS:FREEZE_MS, BACK_STEPS:BACK_STEPS, NODES:NODES, TOOLS:TOOLS, TOOL_IDS:TOOL_IDS,
+    rng:rng, shuffle:shuffle, newState:newState, cap:cap, atFork:atFork, atGuardian:atGuardian, progress:progress, isDone:isDone, hwDone:hwDone,
+    fog:fog, fogStage:fogStage, walk:walk, plain:plain, campAnswer:campAnswer, campList:campList, trialAnswer:trialAnswer, resolveFork:resolveFork,
+    guardAnswer:guardAnswer, guardQueue:guardQueue, forkOptions:forkOptions, useTool:useTool, chestOffer:chestOffer, pickWord:pickWord, makeQuestion:makeQuestion,
+    posAt:posAt, extendTimeline:extendTimeline, ghostPos:ghostPos, ghostDone:ghostDone, ghostFrozen:ghostFrozen, freezeGhost:freezeGhost, pushBack:pushBack,
+    ghostFinish:ghostFinish, leadGhost:leadGhost, nearestAhead:nearestAhead, simulate:simulate, fmt:fmt};
+})();
+if(typeof module !== 'undefined') module.exports = Logic;
+</script>
+
+<script src="config.js"></script>
+<script>
+{
+const L = Logic;
+const DEMO_WORDS = [
+  {en:'apple',zh:'蘋果'},{en:'banana',zh:'香蕉'},{en:'mountain',zh:'山'},{en:'river',zh:'河流'},
+  {en:'tree',zh:'樹'},{en:'bird',zh:'鳥'},{en:'school',zh:'學校'},{en:'teacher',zh:'老師'},
+  {en:'student',zh:'學生'},{en:'family',zh:'家人'},{en:'friend',zh:'朋友'},{en:'happy',zh:'快樂的'},
+  {en:'tired',zh:'疲累的'},{en:'rain',zh:'雨'},{en:'sun',zh:'太陽'},{en:'run',zh:'跑'},
+  {en:'eat',zh:'吃'},{en:'read',zh:'閱讀'},{en:'beautiful',zh:'美麗的'},{en:'weather',zh:'天氣'}
+];
+const CLASSMATES = [
+  {name:'小飛', seed:11, acc:0.9, sec:3.4},
+  {name:'阿岳', seed:23, acc:0.8, sec:4.2},
+  {name:'米米', seed:37, acc:0.72, sec:4.8}
+];
+const GHOST_COLORS = ['#F0997B', '#AFA9EC', '#ED93B1'];
+const KEY_NAME = 'vc_player_name';
+const CFG = window.VC_CONFIG || null;
+const CODE = (new URLSearchParams(location.search).get('a') || '').trim().toUpperCase();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function store(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+
+let WORDS = DEMO_WORDS.slice(), goal = L.GOAL, asg = null, recordOn = false, serverMe = null, serverGhosts = [];
+let state, ghosts = [], player = '', t0 = 0, tickT = 0, rnd = L.rng(Date.now() % 100000);
+let mode = 'path', phase = 'idle', q = null, lastIdx = -1, weights = {}, wrongSet = {}, retrySet = {}, myTl = [], totalCorrect = 0, hwToastShown = false;
+let soundOn = true, bag = [], torch = false, myFin = null, endedAt = 0, finished = false, revealed = false;
+let node = null, trialT = 0, trialEnd = 0;
+
+const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="#FAC775" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+const SND_ON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#C0DD97" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#F09595" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
+const NODE_ICON = {
+  camp:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 42 L38 34 M10 34 L38 42" stroke="#854F0B" stroke-width="4" stroke-linecap="round"/><path d="M24 8 C32 18 34 24 30 32 C28 36 20 36 18 32 C14 24 18 18 24 8Z" fill="#EF9F27"/><path d="M24 18 C28 24 28 28 26 32 C24 34 22 33 21 31 C20 27 22 23 24 18Z" fill="#FAC775"/></svg>',
+  chest:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="20" width="32" height="20" rx="3" fill="#7F77DD" stroke="#CECBF6" stroke-width="2"/><path d="M8 20 Q24 6 40 20Z" fill="#534AB7" stroke="#CECBF6" stroke-width="2"/><rect x="21" y="24" width="6" height="8" rx="1" fill="#FAC775"/></svg>',
+  trial:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="15" fill="none" stroke="#85B7EB" stroke-width="4"/><path d="M24 26 V16 M24 26 L31 30" stroke="#E6F1FB" stroke-width="3" stroke-linecap="round"/><rect x="20" y="5" width="8" height="5" rx="1" fill="#85B7EB"/></svg>',
+  hid:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="16" width="36" height="16" rx="8" fill="#8FA3B8" opacity=".6"/><rect x="12" y="24" width="30" height="14" rx="7" fill="#8FA3B8" opacity=".8"/></svg>'
+};
+$('soundBtn').innerHTML = SND_ON;
+$('soundBtn').onclick = function(){ soundOn = !soundOn; this.innerHTML = soundOn ? SND_ON : SND_OFF; this.setAttribute('aria-pressed', soundOn); };
+function speak(word, force){
+  if(!soundOn && !force) return;
+  try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(word); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.speak(u); }catch(e){}
+}
+
+// ---- 雲端（與另外兩款相同） ----
+async function rpc(fn, args, keepalive){
+  if(!CFG) throw new Error('no config');
+  const res = await fetch(CFG.url + '/rest/v1/rpc/' + fn, {method:'POST', keepalive:!!keepalive,
+    headers:{'Content-Type':'application/json', apikey:CFG.key, Authorization:'Bearer ' + CFG.key}, body:JSON.stringify(args || {})});
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+function fmtDue(ts){ if(!ts) return ''; const d = new Date(ts); return (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日 ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+async function init(){
+  const box = $('asgBox');
+  if(!CODE){ box.innerHTML = '<span class="meta">練習模式：用示範單字，成績不會記錄。要寫作業請用老師給的連結，或到 <a href="./">作業入口</a> 輸入作業代碼。</span>'; return; }
+  $('goBtn').disabled = true; box.className = 'asg'; box.textContent = '載入作業中⋯';
+  try{
+    const r = await rpc('vc_get', {p_code:CODE});
+    if(!r.ok){ box.className = 'asg err'; box.innerHTML = '<div class="at">找不到這份作業</div><div class="meta">請確認連結是否完整，或問老師要新的連結。（作業代碼：' + esc(CODE) + '）</div>'; return; }
+    if(r.game && r.game !== 'fog'){ location.replace('./?a=' + encodeURIComponent(r.code)); return; }
+    asg = r; WORDS = r.words.filter(w => w && w.en && w.zh); goal = r.goal; recordOn = !!r.active;
+    $('goalTxt').textContent = goal;
+    box.className = 'asg';
+    box.innerHTML = '<div class="at">作業：' + esc(r.title) + '</div>' +
+      '<div class="meta">' + WORDS.length + ' 個單字｜完成條件：走出霧，或累計答對 ' + goal + ' 題' + (r.due_at ? '｜截止：' + fmtDue(r.due_at) : '') + '</div>' +
+      (r.active ? '' : '<div class="warn">' + (r.expired ? '這份作業已經截止' : '這份作業已經關閉') + '，可以練習，但成績不會記錄。</div>');
+    $('goBtn').disabled = false;
+  }catch(e){
+    box.className = 'asg err';
+    box.innerHTML = '<div class="at">連不上網路</div><div class="meta">請確認網路後再試一次。</div><button id="reloadBtn">重新載入</button>';
+    $('reloadBtn').onclick = init;
+  }
+}
+// 成績分批上傳；words 第三格是「重考還是答錯」（營火驅霧、守山者）
+let pend = null, pendN = 0, chain = Promise.resolve();
+function resetPend(){ pend = {correct:0, wrong:0, words:{}, start:false}; pendN = 0; }
+resetPend();
+function setSave(t, bad){ const c = $('saveChip'); if(!asg || !recordOn || !t){ c.hidden = true; return; } c.hidden = false; c.textContent = t; c.classList.toggle('bad', !!bad); }
+function track(w, ok, retry){
+  if(!asg || !recordOn) return;
+  pend[ok ? 'correct' : 'wrong']++;
+  const a = pend.words[w.en] || (pend.words[w.en] = [0, 0, 0]); a[ok ? 0 : 1]++; if(!ok && retry) a[2]++;
+  if(++pendN >= 5) flush();
+}
+function mergeBack(b){
+  pend.correct += b.correct || 0; pend.wrong += b.wrong || 0; pend.start = pend.start || b.start;
+  for(const k in (b.words || {})){ const a = pend.words[k] || (pend.words[k] = [0, 0, 0]); for(let i = 0; i < 3; i++) a[i] += b.words[k][i] || 0; }
+  if(b.summit){ pend.summit = true; pend.ms = b.ms; pend.tl = b.tl; }
+}
+function flush(extra, keepalive){
+  chain = chain.then(async () => {
+    if(!asg || !recordOn) return;
+    const body = Object.assign(pend, extra || {});
+    resetPend();
+    if(!body.correct && !body.wrong && !body.start && !body.summit) return;
+    setSave('存檔中⋯');
+    try{
+      const r = await rpc('vc_report_run', {p_code:asg.code, p_name:player, p:body}, keepalive);
+      if(r.ok) setSave('已存檔');
+      else if(r.error === 'closed' || r.error === 'expired'){ recordOn = false; setSave(''); toast(r.error === 'expired' ? '作業已經截止，成績不再記錄' : '老師已關閉這份作業，成績不再記錄', 'bad'); }
+      else { mergeBack(body); setSave('存檔失敗，稍後再試', true); }
+    }catch(e){ mergeBack(body); setSave('離線中，稍後再存', true); }
+  });
+  return chain;
+}
+function hasPending(){ return pend.correct || pend.wrong || pend.start || pend.summit; }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && hasPending()) flush(null, true); });
+
+// ---- 開始 ----
+(function(){ const n = store(KEY_NAME); if(n){ $('nameIn').value = n; $('nameHint').textContent = '上次用這個名字。不是你的話，請改成自己的名字。'; } })();
+$('nameIn').oninput = () => { $('nameErr').textContent = ''; $('nameHint').textContent = ''; };
+$('nameIn').addEventListener('keydown', e => { if(e.key === 'Enter') $('goBtn').click(); });
+$('goBtn').onclick = async () => {
+  const n = $('nameIn').value.trim().replace(/\s+/g, ' ');
+  if(!n){ $('nameErr').textContent = '請先輸入你的名字'; $('nameIn').focus(); return; }
+  if(WORDS.length < 4){ $('nameErr').textContent = '這份作業的單字少於 4 個，請告訴老師'; return; }
+  player = n; store(KEY_NAME, n);
+  serverMe = null; serverGhosts = [];
+  if(asg){
+    const b = $('goBtn'); b.disabled = true; b.textContent = '準備中⋯';
+    try{
+      const [me, gh] = await Promise.all([rpc('vc_me', {p_code:asg.code, p_name:player}), rpc('vc_ghosts', {p_code:asg.code, p_name:player})]);
+      serverMe = me && me.ok ? me : null; serverGhosts = Array.isArray(gh) ? gh : [];
+    }catch(e){ $('nameErr').textContent = '連線不穩，這次先用示範影子；成績會在連上網路時補存。'; }
+    b.disabled = false; b.textContent = '出發！';
+  }
+  startRun();
+};
+$('againBtn').onclick = () => show('sStart');
+function show(id){ ['sStart','sGame','sEnd'].forEach(s => $(s).classList.toggle('on', s === id)); window.scrollTo(0, 0); }
+function makeGhosts(){
+  const real = serverGhosts.filter(g => g && Array.isArray(g.tl) && g.tl.length > 1).slice(0, 3)
+    .map((g, i) => ({name:String(g.name).slice(0, 8), color:GHOST_COLORS[i], tl:L.extendTimeline(g.tl)}));
+  const fill = CLASSMATES.slice(0, 3 - real.length).map((c, i) => ({name:c.name + (asg ? '·示範' : ''), color:GHOST_COLORS[real.length + i],
+    tl:L.extendTimeline(L.simulate(c.seed + Math.floor(Math.random() * 1000), c.acc, c.sec).tl)}));
+  return real.concat(fill);
+}
+function startRun(){
+  state = L.newState(); bag = []; torch = false; weights = {}; wrongSet = {}; retrySet = {}; lastIdx = -1; finished = false; myFin = null; mode = 'path'; node = null;
+  ghosts = makeGhosts();
+  totalCorrect = asg && serverMe ? (serverMe.correct || 0) : 0;
+  hwToastShown = totalCorrect >= goal;
+  $('hwGoal').textContent = goal; $('progMax').textContent = L.FIN;
+  t0 = performance.now(); myTl = [[0, 0]];
+  resetPend(); if(asg && recordOn) pend.start = true;
+  $('quitBtn').classList.remove('sure'); $('quitBtn').textContent = '休息';
+  buildTrack(); show('sGame');
+  clearInterval(tickT); tickT = setInterval(tick, 300);
+  phase = 'path'; updateHud(); renderBag();
+  nextStep();
+}
+function nowMs(){ return Math.round(performance.now() - t0); }
+function rec(){ const p = L.progress(state); if(p !== myTl[myTl.length - 1][1]) myTl.push([nowMs(), p]); }
+
+// ---- 畫面：路程條、場景、霧精 ----
+function buildTrack(){
+  let h = '<div class="ln"><i id="trkFill"></i></div>';
+  for(let k = 1; k <= L.SEGS; k++){ const x = k * L.SEG_LEN / L.FIN * 100; h += '<span class="mk' + (k === L.SEGS ? ' g' : '') + '" style="left:' + x + '%" title="' + (k === L.SEGS ? '守山者' : '岔路') + '"></span>'; }
+  ghosts.forEach((g, i) => { h += '<span class="dt" id="gd' + i + '" style="background:' + g.color + '" title="' + esc(g.name) + '">' + esc(g.name.slice(0, 1)) + '</span>'; });
+  h += '<span class="dt me" id="meDot" title="我">我</span>';
+  $('track').innerHTML = h;
+}
+function updateHud(){
+  const p = L.progress(state), f = L.fog(state), st = L.fogStage(state);
+  $('progN').textContent = p; $('fogN').textContent = f; $('hwN').textContent = Math.min(totalCorrect, goal);
+  $('fogStat').classList.toggle('fog2', st === 2);
+  $('trkFill').style.width = (p / L.FIN * 100) + '%'; $('meDot').style.left = (p / L.FIN * 100) + '%';
+  $('fogTxt').textContent = st === 2 ? '濃霧：要先撥開霧' : st === 1 ? '起霧：看不清路牌' : f ? '薄霧' : '天氣晴朗';
+  const op = Math.min(0.85, f * 0.1);
+  document.querySelectorAll('#fog .fogband').forEach((b, i) => b.setAttribute('opacity', Math.max(0, Math.min(0.75, op - i * 0.08)).toFixed(2)));
+  $('fogWash').setAttribute('opacity', Math.max(0, (f - 2) * 0.06).toFixed(2));
+  // 霧精：場景兩側飄著，名字列在下面
+  const pos = [[245,258],[555,258],[290,222],[510,220],[225,196],[575,194],[325,274],[475,272],[262,160],[538,156]];
+  $('spirits').innerHTML = state.spirits.slice(0, 10).map((_, i) => '<g class="spirit" style="animation-delay:' + (i * .3) + 's"><g transform="translate(' + pos[i][0] + ' ' + pos[i][1] + ')"><path d="M-18 14 C-22 -8 -12 -22 0 -22 C12 -22 22 -8 18 14 C12 8 8 16 2 10 C-4 16 -10 8 -18 14Z" fill="#3A4256" opacity=".92"/><circle cx="-6" cy="-6" r="3.2" fill="#C0DD97"/><circle cx="6" cy="-6" r="3.2" fill="#C0DD97"/></g></g>').join('');
+  $('spiritBar').innerHTML = '<span class="lb">跟著你的霧精：</span>' + (state.spirits.length ? state.spirits.map(i => '<span class="w" lang="en">' + esc(WORDS[i].en) + '</span>').join('') : '<span class="none">沒有，路很清楚</span>');
+  const seg = Math.min(L.SEGS, Math.floor(state.p / L.SEG_LEN) + 1);
+  $('where').textContent = mode === 'guard' ? '守山者' : mode === 'path' ? '第 ' + seg + ' 段　' + (state.p - (seg - 1) * L.SEG_LEN) + ' / ' + L.SEG_LEN + ' 步' : L.NODES[mode] ? L.NODES[mode].name : '岔路口';
+}
+function setScene(kind){
+  $('pathMain').style.display = kind === 'fork' ? 'none' : '';
+  $('pathFork').style.display = kind === 'fork' ? '' : 'none';
+  let art = '';
+  if(kind === 'camp') art = '<g transform="translate(400 205)"><path d="M-30 18 L30 6 M-30 6 L30 18" stroke="#854F0B" stroke-width="7" stroke-linecap="round"/><path class="flame" d="M0 -38 C14 -18 18 -6 12 8 C8 14 -8 14 -12 8 C-18 -6 -14 -18 0 -38Z" fill="#EF9F27"/><path class="flame" d="M0 -20 C7 -8 8 0 5 6 C2 9 -2 9 -5 6 C-8 0 -6 -8 0 -20Z" fill="#FAC775"/><circle r="70" fill="#EF9F27" opacity=".12"/></g>';
+  else if(kind === 'chest') art = '<g transform="translate(400 205)"><rect x="-30" y="-12" width="60" height="34" rx="4" fill="#534AB7" stroke="#CECBF6" stroke-width="3"/><path d="M-30 -12 Q0 -40 30 -12Z" fill="#3C3489" stroke="#CECBF6" stroke-width="3"/><rect x="-6" y="-4" width="12" height="14" rx="2" fill="#FAC775"/></g>';
+  else if(kind === 'trial') art = '<g transform="translate(400 200)"><circle r="28" fill="#0C447C" stroke="#85B7EB" stroke-width="5"/><path d="M0 0 V-18 M0 0 L12 7" stroke="#E6F1FB" stroke-width="4" stroke-linecap="round"/></g>';
+  else if(kind === 'guard') art = '<g transform="translate(400 175)"><path d="M-46 60 L-40 -30 C-38 -62 38 -62 40 -30 L46 60Z" fill="#0D1420" stroke="#3A4866" stroke-width="3"/><path d="M-40 -6 L40 -6" stroke="#A32D2D" stroke-width="5"/><path d="M-30 -6 L-24 -14 L-18 -6 L-12 -14 L-6 -6 L0 -14 L6 -6 L12 -14 L18 -6 L24 -14 L30 -6" stroke="#EEF3E6" stroke-width="2" fill="none"/><circle cx="-14" cy="-28" r="6" fill="#FAC775"/><circle cx="14" cy="-28" r="6" fill="#FAC775"/></g>';
+  $('nodeArt').innerHTML = art;
+}
+function walkAnim(){ const s = $('stones'); s.classList.remove('walking'); void s.getBoundingClientRect(); s.classList.add('walking'); }
+let lastTrack = '';
+function tick(){
+  if(phase === 'idle') return;
+  const t = nowMs(), me = L.progress(state);
+  let lan = '';
+  ghosts.forEach((g, i) => {
+    const p = L.ghostPos(g, t), dot = $('gd' + i);
+    if(dot){ dot.style.left = (p / L.FIN * 100) + '%'; dot.style.opacity = L.ghostFrozen(g, t) ? .4 : 1; }
+    const d = p - me;
+    if(d > 0 && d <= 8 && $('pathMain').style.display !== 'none'){
+      const k = 1 - d / 9, y = 172 + k * 70, x = 400 + (i - 1) * (8 + k * 46), r = 3 + k * 6;
+      lan += '<g><circle cx="' + x + '" cy="' + y + '" r="' + (r * 2.2) + '" fill="' + g.color + '" opacity=".25"/><circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + g.color + '"/><text x="' + x + '" y="' + (y - r - 6) + '" text-anchor="middle" font-size="' + (12 + k * 6) + '" fill="#EEF3E6" font-family="Noto Sans TC">' + esc(g.name) + '</text></g>';
+    }
+  });
+  if(lan !== lastTrack){ $('lanterns').innerHTML = lan; lastTrack = lan; }
+}
+let toastT = 0;
+function toast(text, cls){ const t = $('toast'); t.textContent = text; t.className = 'toast show ' + (cls || 'ok'); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast'; }, 1700); }
+
+// ---- 道具 ----
+function renderBag(){
+  let h = '<span class="lb">道具</span>';
+  for(let i = 0; i < L.BAG_MAX; i++){
+    const id = bag[i];
+    if(id){ const it = L.TOOLS[id]; h += '<button class="tool" data-i="' + i + '"' + (phase !== 'q' ? ' disabled' : '') + '><b>' + it.name + '</b><small>' + it.desc + '</small></button>'; }
+    else h += '<div class="tool empty">空</div>';
+  }
+  if(torch || state.charm || state.sandal) h += '<div class="tool on"><b>生效中</b><small>' + [torch ? '火把' : '', state.charm ? '護身符' : '', state.sandal ? '草鞋 ×' + state.sandal : ''].filter(Boolean).join('、') + '</small></div>';
+  $('bag').innerHTML = h;
+  $('bag').querySelectorAll('button.tool').forEach(b => { b.onclick = () => useTool(+b.dataset.i); });
+}
+function useTool(i){
+  if(phase !== 'q') return;
+  const id = bag[i], t = nowMs();
+  if(id === 'torch'){ if(torch){ toast('火把已經點著了', 'bad'); return; } torch = true; toast('火把點亮：下一個岔路看得清楚', 'hot'); }
+  else if(id === 'jar' || id === 'detour'){
+    const gi = id === 'jar' ? L.leadGhost(ghosts, t) : L.nearestAhead(ghosts, t, L.progress(state));
+    if(gi < 0){ toast(id === 'jar' ? '影子都走出霧了，用不到' : '前面沒有影子', 'bad'); return; }
+    if(id === 'jar'){ L.freezeGhost(ghosts[gi], t); toast('霧瓶打開！' + ghosts[gi].name + ' 困住 12 秒', 'hot'); }
+    else { L.pushBack(ghosts[gi]); toast('繞路牌！' + ghosts[gi].name + ' 退 3 步', 'hot'); }
+  }else{
+    const n = L.useTool(state, id);
+    if(!n){ toast(id === 'whistle' ? '現在沒有霧精' : '護身符已經戴著了', 'bad'); return; }
+    state = n;
+    toast({whistle:'竹哨一吹，趕走一隻霧精', charm:'護身符：下一次答錯不生霧精', sandal:'穿上草鞋：接下來 3 次答對走 2 步'}[id], 'ok');
+  }
+  bag.splice(i, 1); updateHud(); renderBag(); tick();
+}
+function addTool(id){ if(bag.length >= L.BAG_MAX) return false; bag.push(id); renderBag(); return true; }
+
+// ---- 流程 ----
+function nextStep(){
+  if(finished) return;
+  if(L.isDone(state)){ finishWin(); return; }
+  if(mode === 'path'){
+    if(L.atFork(state)){ showFork(); return; }
+    if(L.atGuardian(state)){ startGuard(); return; }
+    setScene('path'); ask(pickIdx(), rnd() < 0.5 ? 'e2c' : 'c2e');
+  }
+}
+function pickIdx(){ const i = L.pickWord(WORDS, rnd, weights, lastIdx); lastIdx = i; return i; }
+function ctxLabel(){
+  if(mode === 'path') return ['path', '山徑'];
+  if(mode === 'camp') return ['camp', '營火驅霧 ' + (node.i + 1) + ' / ' + node.list.length];
+  if(mode === 'chest') return ['chest', '寶箱：連對 ' + node.run + ' / ' + L.CHEST_NEED + '（剩 ' + (L.CHEST_TRIES - node.tries) + ' 次）'];
+  if(mode === 'trial') return ['trial', '挑戰 ' + (node.n + 1) + ' / ' + L.CHALLENGE_N + '　已多走 ' + state.bonus + ' 步'];
+  return ['guard', '守山者 ' + state.guard + ' / ' + L.GUARD_NEED];
+}
+function ask(idx, type){
+  q = L.makeQuestion(WORDS, idx, type, rnd);
+  const [cls, label] = ctxLabel(), long = String(q.prompt).length > 12, cover = L.fogStage(state) === 2;
+  revealed = !cover;
+  $('panel').innerHTML = '<div class="ptitle"><span class="ctx ' + cls + '">' + label + '</span><span class="qtype">' + (type === 'e2c' ? '英翻中' : '中翻英') + '</span></div>' +
+    '<div class="qword' + (long ? ' long' : '') + '"><span lang="' + (type === 'e2c' ? 'en' : 'zh-Hant') + '">' + esc(q.prompt) + '</span>' + (type === 'e2c' ? '<button class="spk" id="qSpeak" aria-label="再聽一次">' + SPEAKER + '</button>' : '') + '</div>' +
+    (mode === 'trial' ? '<div class="tbar"><i id="tBar"></i></div>' : '') +
+    '<div class="optwrap"><div class="opts" id="opts">' + q.options.map((o, i) => '<button class="opt' + (String(o).length > 12 ? ' long' : '') + '" data-i="' + i + '"' + (type === 'c2e' ? ' lang="en"' : '') + '>' + esc(o) + '</button>').join('') + '</div>' +
+    (cover ? '<button class="cover" id="cover">撥開霧氣<small>霧精太多了，先點一下才看得到選項</small></button>' : '') + '</div>' +
+    '<div class="qhint" id="qHint">' + (mode === 'guard' ? '守山者專考你今天答錯的字' : mode === 'camp' ? '答對就趕走這隻霧精' : '') + '</div>';
+  $('panel').querySelectorAll('.opt').forEach(b => { b.onclick = () => answer(+b.dataset.i); });
+  if($('qSpeak')) $('qSpeak').onclick = () => speak(WORDS[q.idx].en, true);
+  if(cover) $('cover').onclick = () => { revealed = true; $('cover').remove(); };
+  if(type === 'e2c') speak(WORDS[idx].en);
+  phase = 'q'; renderBag(); updateHud();
+  clearInterval(trialT);
+  if(mode === 'trial'){
+    trialEnd = performance.now() + L.CHALLENGE_MS;
+    trialT = setInterval(() => {
+      const left = trialEnd - performance.now(), bar = $('tBar');
+      if(bar) bar.style.width = Math.max(0, left / L.CHALLENGE_MS * 100) + '%';
+      if(left <= 0){ clearInterval(trialT); if(phase === 'q') answer(-1); }
+    }, 100);
+  }
+}
+function answer(i){
+  if(phase !== 'q') return;
+  if(!revealed && i >= 0) return;
+  clearInterval(trialT);
+  phase = 'fb';
+  const ok = i === q.answer, w = WORDS[q.idx], idx = q.idx;
+  const retry = mode === 'camp' || (mode === 'guard' && !!wrongSet[idx]);
+  const spBefore = state.spirits.length;
+  if(mode === 'path'){ state = L.walk(state, ok, idx); if(ok) walkAnim(); }
+  else if(mode === 'camp') state = L.campAnswer(state, ok, idx);
+  else if(mode === 'trial') state = L.trialAnswer(state, ok, idx);
+  else if(mode === 'guard') state = L.guardAnswer(state, ok, idx);
+  else state = L.plain(state, ok, idx);
+  rec();
+  $('panel').querySelectorAll('.opt').forEach((b, k) => { b.disabled = true; if(k === q.answer) b.classList.add('right'); else if(k === i) b.classList.add('wrong'); else b.classList.add('dim'); });
+  if(ok){
+    totalCorrect++;
+    if(mode === 'camp') toast('霧精被趕走了！', 'hot');
+    else if(mode === 'guard') toast('守山者點點頭 ' + state.guard + ' / ' + L.GUARD_NEED, 'ok');
+    else if(mode === 'path') toast(state.moved === 2 ? '草鞋加速，前進 2 步' : '前進一步', 'ok');
+    else toast('答對了', 'ok');
+    if(q.type === 'c2e') speak(w.en);
+  }else{
+    weights[idx] = (weights[idx] || 0) + 1; wrongSet[idx] = true;
+    if(retry) retrySet[idx] = (retrySet[idx] || 0) + 1;
+    toast(i < 0 ? '時間到！' + (state.blocked ? '護身符擋下霧精' : '') : state.blocked ? '護身符擋下了霧精' : mode === 'camp' ? '霧精還跟著你' : state.spirits.length > spBefore ? '霧精出現了' : '答錯了，霧精還在', 'bad');
+    $('qHint').innerHTML = '正確答案：<b lang="en">' + esc(w.en) + '</b> ＝ <b>' + esc(w.zh) + '</b>';
+    const c = $('panel'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+    speak(w.en);
+  }
+  updateHud(); renderBag();
+  track(w, ok, retry);
+  if(!hwToastShown && totalCorrect >= goal){ hwToastShown = true; setTimeout(() => toast('作業完成條件達成！可以繼續走', 'hw'), 1000); }
+  setTimeout(() => afterAnswer(ok), ok ? L.FEEDBACK_OK : L.FEEDBACK_BAD);
+}
+function afterAnswer(ok){
+  if(phase !== 'fb' || finished) return;
+  if(mode === 'path' || mode === 'guard'){ if(mode === 'guard' && !L.isDone(state)){ askGuard(); return; } nextStep(); return; }
+  if(mode === 'camp'){ node.i++; if(node.i < node.list.length){ ask(node.list[node.i], rnd() < 0.5 ? 'e2c' : 'c2e'); return; } endNode(); return; }
+  if(mode === 'chest'){
+    node.tries++; node.run = ok ? node.run + 1 : 0;
+    if(node.run >= L.CHEST_NEED){ showChestPick(); return; }
+    if(node.tries >= L.CHEST_TRIES){ toast('寶箱沒打開，下次再試', 'bad'); setTimeout(endNode, 900); return; }
+    ask(pickIdx(), rnd() < 0.5 ? 'e2c' : 'c2e'); return;
+  }
+  if(mode === 'trial'){ node.n++; if(node.n < L.CHALLENGE_N){ ask(pickIdx(), 'c2e'); return; } endNode(); }
+}
+
+// 岔路：霧精 3 隻以上就看不清路牌（點了火把例外）
+function showFork(){
+  phase = 'fork'; mode = 'fork'; setScene('fork'); renderBag(); updateHud();
+  const opts = L.forkOptions(rnd), hidden = L.fogStage(state) >= 1 && !torch;
+  $('signs').innerHTML = opts.map((o, k) => { const x = [255, 400, 545][k], y = 150; return '<g transform="translate(' + x + ' ' + y + ')"><rect x="-3" y="0" width="6" height="26" fill="#854F0B"/><rect x="-40" y="-20" width="80" height="24" rx="4" fill="' + (hidden ? '#5F7089' : '#FAC775') + '"/><text y="-2" text-anchor="middle" font-size="16" font-weight="700" fill="' + (hidden ? '#D3DCEA' : '#412402') + '" font-family="Noto Sans TC">' + (hidden ? '？？' : L.NODES[o].name) + '</text></g>'; }).join('');
+  $('panel').innerHTML = '<div class="ptitle"><span class="ctx path">岔路口</span></div><div style="font-size:22px;font-weight:700;margin-top:6px">' + (hidden ? '霧太濃，看不清路牌……只能憑感覺選一條' : '要走哪一條路？') + '</div>' +
+    '<div class="forks">' + opts.map(o => hidden ? '<button class="fork hid" data-o="' + o + '">' + NODE_ICON.hid + '<b>？</b><small>看不清楚</small></button>' :
+      '<button class="fork ' + o + '" data-o="' + o + '">' + NODE_ICON[o] + '<b>' + L.NODES[o].name + '</b><small>' + L.NODES[o].desc + '</small></button>').join('') + '</div>' +
+    (hidden ? '<div class="qhint">下次可以先點火把，或到營火把霧精趕走</div>' : '');
+  if(torch && L.fogStage(state) >= 1) toast('火把照亮了路牌', 'hot');
+  torch = false;
+  $('panel').querySelectorAll('.fork').forEach(b => { b.onclick = () => startNode(b.dataset.o, b.classList.contains('hid')); });
+}
+function startNode(kind, wasHidden){
+  if(phase !== 'fork') return;
+  mode = kind; setScene(kind);
+  if(wasHidden) toast('走進霧裡……原來是「' + L.NODES[kind].name + '」', 'hot');
+  if(kind === 'camp'){
+    const list = L.campList(state);
+    if(!list.length){
+      const id = L.TOOL_IDS[Math.floor(rnd() * L.TOOL_IDS.length)];
+      const got = addTool(id);
+      phase = 'fb'; updateHud();
+      setTimeout(() => toast(got ? '沒有霧精，在營火旁撿到「' + L.TOOLS[id].name + '」' : '沒有霧精，在營火旁休息了一下', 'hot'), wasHidden ? 1300 : 0);
+      setTimeout(endNode, wasHidden ? 2600 : 1400); return;
+    }
+    node = {list, i:0}; ask(list[0], rnd() < 0.5 ? 'e2c' : 'c2e');
+  }else if(kind === 'chest'){ node = {tries:0, run:0}; ask(pickIdx(), rnd() < 0.5 ? 'e2c' : 'c2e'); }
+  else { node = {n:0}; state.bonus = 0; ask(pickIdx(), 'c2e'); }
+}
+function showChestPick(){
+  phase = 'pick';
+  const offer = L.chestOffer(rnd);
+  $('panel').innerHTML = '<div class="ptitle"><span class="ctx chest">寶箱打開了！</span></div><div style="font-size:21px;font-weight:700;margin-top:6px">選一個道具帶走</div>' +
+    '<div class="pick">' + offer.map(id => '<button data-t="' + id + '"><b>' + L.TOOLS[id].name + '</b><small>' + L.TOOLS[id].desc + '</small></button>').join('') + '</div>' +
+    (bag.length >= L.BAG_MAX ? '<div class="qhint">背包滿了（最多 3 個）。要拿新的，會換掉最早拿到的道具。</div>' : '') + '<button class="skip" id="skipBtn">不拿了，繼續走</button>';
+  $('panel').querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { if(bag.length >= L.BAG_MAX) bag.shift(); bag.push(b.dataset.t); toast('拿到「' + L.TOOLS[b.dataset.t].name + '」', 'hot'); endNode(); }; });
+  $('skipBtn').onclick = endNode;
+}
+function endNode(){
+  if(finished) return;
+  const bonus = state.bonus;
+  state = L.resolveFork(state); rec();
+  if(bonus) setTimeout(() => toast('挑戰獎勵：多走 ' + bonus + ' 步', 'hot'), 200);
+  mode = 'path'; node = null; phase = 'path'; renderBag(); updateHud(); nextStep();
+}
+// 守山者：先考跟著的霧精，再考今天答錯的字
+function startGuard(){
+  mode = 'guard'; setScene('guard');
+  node = {queue:L.guardQueue(state, wrongSet, WORDS.length, rnd), i:0};
+  toast('守山者擋住了出口！', 'hot');
+  askGuard();
+}
+function askGuard(){
+  if(node.i >= node.queue.length) node = {queue:L.guardQueue(state, wrongSet, WORDS.length, rnd), i:0};
+  ask(node.queue[node.i++], rnd() < 0.5 ? 'e2c' : 'c2e');
+}
+document.addEventListener('keydown', e => {
+  if(!$('sGame').classList.contains('on') || e.target.tagName === 'INPUT') return;
+  const n = parseInt(e.key, 10);
+  if(phase === 'q' && n >= 1 && n <= 4){ if(!revealed){ revealed = true; const c = $('cover'); if(c) c.remove(); return; } answer(n - 1); }
+});
+
+// ---- 結束 ----
+$('quitBtn').onclick = function(){
+  if(phase === 'idle') return;
+  if(!this.classList.contains('sure')){ this.classList.add('sure'); this.textContent = '再按一次結束'; setTimeout(() => { this.classList.remove('sure'); this.textContent = '休息'; }, 3000); return; }
+  endRun(false);
+};
+function finishWin(){ if(finished) return; myFin = nowMs(); toast('走出霧了！', 'hot'); setTimeout(() => endRun(true), 1100); phase = 'fb'; }
+function endRun(win){
+  if(finished) return;
+  finished = true; phase = 'idle'; clearInterval(tickT); clearInterval(trialT);
+  endedAt = nowMs(); clearTimeout(toastT); $('toast').className = 'toast';
+  if(win) myTl.push([myFin, L.FIN]);
+  if(asg && recordOn) flush(win ? {summit:true, ms:myFin, tl:myTl.slice(0, 800)} : null).then(updateSaveLine);
+  renderEnd(win); show('sEnd');
+}
+function updateSaveLine(){
+  const s = $('saveLine');
+  if(!asg){ s.hidden = true; return; }
+  s.hidden = false;
+  if(!recordOn){ s.textContent = '這份作業已經不記錄成績。'; return; }
+  if(hasPending()){ s.innerHTML = '還有成績沒存到。<button id="retryBtn">重新上傳</button>'; $('retryBtn').onclick = () => flush().then(updateSaveLine); }
+  else s.textContent = '成績已存到老師那裡。';
+}
+function wordChips(list, empty){ return list.length ? list.map(i => '<span lang="en">' + esc(WORDS[i].en) + '　' + esc(WORDS[i].zh) + '</span>').join('') : '<span class="z">' + empty + '</span>'; }
+function renderEnd(win){
+  $('endTitle').textContent = win ? '走出霧了！' : '先休息一下';
+  $('endSub').textContent = win ? '用時 ' + L.fmt(myFin) + (totalCorrect >= goal ? '｜作業完成' : '') : '路程 ' + L.progress(state) + ' / ' + L.FIN + (totalCorrect >= goal ? '｜作業答對題數已達成' : '｜下次繼續加油');
+  $('endNums').innerHTML = '<div class="num">答對<b>' + state.correct + '</b></div><div class="num">答錯<b>' + state.wrong + '</b></div><div class="num">趕走霧精<b>' + state.chased + '</b></div>';
+  const rows = [{name:player + '（我）', t:win ? myFin : null, p:L.progress(state), me:true}].concat(ghosts.map(g => ({name:g.name, t:L.ghostFinish(g), p:L.ghostPos(g, endedAt)})));
+  rows.sort((a, b) => (a.t === null) - (b.t === null) || (a.t || 0) - (b.t || 0) || b.p - a.p);
+  $('finalRank').innerHTML = rows.map((r, i) => '<li' + (r.me ? ' class="me"' : '') + '><span class="pos">' + (i + 1) + '</span>' + esc(r.name) + '<span class="tm">' + (r.t === null ? '路程 ' + r.p : L.fmt(r.t)) + '</span></li>').join('');
+  $('endNote').textContent = asg ? (ghosts.some(g => !/示範/.test(g.name)) ? '影子是同學在這份作業最快走出霧的紀錄。' : '目前還沒有同學走出霧，先用示範影子陪你比。') : '練習模式的影子是示範紀錄。';
+  $('retryList').innerHTML = wordChips(Object.keys(retrySet).map(Number), '沒有！重考的字都答對了。');
+  $('spiritList').innerHTML = wordChips(state.spirits, '沒有，全部趕走了。');
+  $('wrongList').innerHTML = wordChips(Object.keys(wrongSet).map(Number), '一題都沒錯！');
+  updateSaveLine();
+}
+
+$('goalTxt').textContent = goal;
+init();
+window.__fog = {get state(){ return state; }, set state(v){ state = v; }, get phase(){ return phase; }, get mode(){ return mode; }, get q(){ return q; }, get bag(){ return bag; }, get ghosts(){ return ghosts; }, get revealed(){ return revealed; }, addTool, nowMs};
+}
+</script>
+</body>
+</html>

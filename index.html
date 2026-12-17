@@ -39,13 +39,13 @@ button:disabled{opacity:.6}
     <div class="msg" id="msg"></div>
     <button id="go">開始</button>
   </div>
-  <p class="alt">只是想練習？<a href="climb.html">獨立山登頂賽</a>｜<a href="market.html">信心市集</a>（練習模式）</p>
+  <p class="alt">只是想練習？<a href="climb.html">獨立山登頂賽</a>｜<a href="market.html">信心市集</a>｜<a href="fog.html">霧中山徑</a>（練習模式）</p>
 </div>
 <script src="config.js"></script>
 <script>
 {
 // 每個遊戲對應一個頁面；之後新增遊戲只要在這裡加一行
-const GAME_PAGES = {climb:'climb.html', market:'market.html'};
+const GAME_PAGES = {climb:'climb.html', market:'market.html', fog:'fog.html'};
 const CFG = window.VC_CONFIG;
 const $ = id => document.getElementById(id);
 async function rpc(fn, args){
