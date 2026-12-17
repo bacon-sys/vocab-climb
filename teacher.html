@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>獨立山登頂賽｜老師後台</title>
+<title>英語單字作業｜老師後台</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -52,7 +52,7 @@ input.t:focus,textarea.t:focus{outline:none;border-color:var(--earth2)}
 <div class="band"></div>
 <div class="wrap">
   <div class="top">
-    <h1>獨立山<span>登頂賽</span>｜老師後台</h1>
+    <h1>英語單字<span>作業</span>｜老師後台</h1>
     <span class="sp"></span>
     <button class="btn sm hide" id="pwBtn">改密碼</button>
     <button class="btn sm hide" id="outBtn">登出</button>
@@ -89,19 +89,52 @@ input.t:focus,textarea.t:focus{outline:none;border-color:var(--earth2)}
   </section>
 
 <style>
-.alist{display:grid;gap:12px}
-.aitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center;background:#fff;border:2px solid var(--sand2);border-radius:var(--r);padding:14px 16px}
-.aitem .tt{font-size:22px;font-weight:900;line-height:1.3}
-.aitem .mt{color:var(--muted);font-size:16px}
-.aitem .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs button{padding:10px 22px;border-radius:12px 12px 0 0;font-weight:900;font-size:20px;background:transparent;color:var(--muted);border-bottom:4px solid transparent}
+.tabs button.on{color:var(--red);border-bottom-color:var(--red)}
+.hw{width:100%;border-collapse:collapse;font-size:17px;min-width:880px}
+.hw th{text-align:left;font-size:15px;color:var(--muted);padding:8px 10px;border-bottom:2px solid var(--sand2);white-space:nowrap}
+.hw td{padding:12px 10px;border-bottom:1px solid var(--sand2);vertical-align:middle}
+.hw .tt{font-size:19px;font-weight:900;line-height:1.35}
+.hw td.num,.hw td.nw{white-space:nowrap}
+.hw .menu{flex-wrap:nowrap}
+.hw .meta2{color:var(--muted);font-size:15px}
+.due{display:inline-block;font-weight:700;font-size:15px;padding:4px 12px;border-radius:999px;white-space:nowrap;color:#fff}
+.due.green{background:#3B6D11}.due.orange{background:#D85A30}.due.gray{background:#878787}.due.none{background:#639922}
+.menu{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;letter-spacing:1px;color:var(--earth)}
 .empty{text-align:center;color:var(--muted);padding:30px 0}
-@media(max-width:760px){.aitem{grid-template-columns:minmax(0,1fr)}.aitem .acts{justify-content:flex-start}}
+.sets{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.set{background:#fff;border:2px solid var(--sand2);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.set .tt{font-size:21px;font-weight:900;line-height:1.3}
+.set .meta2{color:var(--muted);font-size:15px}
+.set .menu{justify-content:flex-start;margin-top:auto;padding-top:6px}
+select.t{width:100%;padding:10px 14px;border:2px solid var(--sand2);border-radius:12px;background:#fff;font-size:18px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.game{background:#fff;border:2px solid var(--sand2);border-radius:14px;padding:12px 14px;text-align:left;line-height:1.4}
+.game b{display:block;font-size:20px}
+.game small{display:block;color:var(--muted);font-size:15px;margin-top:2px}
+.game.sel{border-color:var(--red);background:#FFF4F2}
+.game.sel b{color:var(--red)}
+.game:disabled{opacity:.5;cursor:default}
 </style>
-  <section id="vList" class="hide">
-    <div class="card">
-      <div class="row" style="margin-bottom:12px"><h2 style="margin:0;flex:1">我的作業</h2><button class="btn pri" id="newBtn">＋ 出新作業</button></div>
-      <div class="alist" id="aList"></div>
+  <section id="vMain" class="hide">
+    <div class="tabs" role="tablist">
+      <button id="tabHw" class="on" role="tab">作業</button>
+      <button id="tabSets" role="tab">單字題庫</button>
+    </div>
+    <div class="card" id="pHw">
+      <div class="row" style="margin-bottom:12px">
+        <label for="hwFilter" style="font-weight:700">篩選</label>
+        <select class="t" id="hwFilter" style="width:auto"><option value="all">全部作業</option><option value="active">進行中</option><option value="ended">已截止或關閉</option></select>
+        <span style="flex:1"></span>
+        <button class="btn pri" id="assignBtn">＋ 指派作業</button>
+      </div>
+      <div class="scroll"><table class="hw" id="hwTable"></table></div>
+    </div>
+    <div class="card hide" id="pSets">
+      <div class="row" style="margin-bottom:12px"><p class="hint" style="margin:0;flex:1">題庫存一次，就能重複指派成不同遊戲、不同日期的作業。</p><button class="btn pri" id="newSetBtn">＋ 新增題庫</button></div>
+      <div class="sets" id="setList"></div>
     </div>
   </section>
 
@@ -115,29 +148,45 @@ input.t:focus,textarea.t:focus{outline:none;border-color:var(--earth2)}
 .chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700}
 .chk input{width:24px;height:24px}
 </style>
-  <section id="vEdit" class="hide">
+  <section id="vSet" class="hide">
     <div class="card">
-      <h2 id="edTitle">出新作業</h2>
-      <label class="f" for="edName">作業名稱</label>
-      <input class="t" id="edName" maxlength="60" placeholder="八年級第五課單字">
-      <label class="f" for="edWords">單字（一行一個：英文 中文）</label>
+      <h2 id="stTitle">新增單字題庫</h2>
+      <label class="f" for="stName">題庫名稱</label>
+      <input class="t" id="stName" maxlength="60" placeholder="八年級第五課單字">
+      <label class="f" for="stWords">單字（一行一個：英文 中文）</label>
       <p class="hint" style="margin:0 0 6px">可以用空白、逗號或 Tab 隔開，也可以直接從 Excel 複製兩欄貼上。片語也可以，例如：get up 起床</p>
-      <textarea class="t" id="edWords" placeholder="apple 蘋果&#10;mountain 山&#10;get up 起床&#10;beautiful, 美麗的"></textarea>
-      <div class="prev" id="edPrev"></div>
+      <textarea class="t" id="stWords" placeholder="apple 蘋果&#10;mountain 山&#10;get up 起床&#10;beautiful, 美麗的"></textarea>
+      <div class="prev" id="stPrev"></div>
+      <p class="hint" id="stNote" style="margin:8px 0 0"></p>
+      <div class="msg bad" id="stMsg"></div>
+      <div class="row"><button class="btn pri" id="stSave">儲存題庫</button><button class="btn dk" id="stSaveAssign">儲存並指派作業</button><button class="btn" id="stCancel">取消</button></div>
+    </div>
+  </section>
+
+  <section id="vAssign" class="hide">
+    <div class="card">
+      <h2 id="asTitle">指派作業</h2>
+      <label class="f" for="asSet">單字題庫</label>
+      <select class="t" id="asSet"></select>
+      <label class="f">遊戲</label>
+      <div class="games" id="asGames"></div>
+      <label class="f" for="asName">作業名稱（學生和總表看到的名字）</label>
+      <input class="t" id="asName" maxlength="80">
       <div class="grid2">
         <div>
-          <label class="f" for="edGoal">完成條件：累計答對幾題</label>
-          <input class="t" id="edGoal" type="number" min="5" max="500" step="1" value="40" inputmode="numeric">
-          <p class="hint" style="margin:4px 0 0">學生登頂一次也算完成。</p>
+          <label class="f" for="asGoal">完成條件：累計答對幾題</label>
+          <input class="t" id="asGoal" type="number" min="5" max="500" step="1" value="40" inputmode="numeric">
+          <p class="hint" style="margin:4px 0 0" id="asGoalHint"></p>
         </div>
         <div>
-          <label class="f" for="edDue">截止日（可不填）</label>
-          <input class="t" id="edDue" type="date">
+          <label class="f" for="asDue">截止時間（可不填）</label>
+          <input class="t" id="asDue" type="datetime-local">
+          <p class="hint" style="margin:4px 0 0">過了截止時間，學生還能玩，但成績不再記錄。</p>
         </div>
       </div>
-      <label class="chk" id="edOpenBox"><input type="checkbox" id="edOpen" checked> 開放中（關閉後學生還能練習，但不記錄成績）</label>
-      <div class="msg bad" id="edMsg"></div>
-      <div class="row"><button class="btn pri" id="edSave">儲存作業</button><button class="btn" id="edCancel">取消</button></div>
+      <label class="chk hide" id="asOpenBox"><input type="checkbox" id="asOpen" checked> 開放中（關閉後學生還能練習，但不記錄成績）</label>
+      <div class="msg bad" id="asMsg"></div>
+      <div class="row"><button class="btn pri" id="asSave">建立作業並產生連結</button><button class="btn" id="asCancel">取消</button></div>
     </div>
   </section>
 
@@ -246,7 +295,7 @@ async function arpc(fn, args){
   if(r && r.error === 'auth'){ setTok(''); showLogin('登入已過期，請重新登入'); throw new Error('auth'); }
   return r;
 }
-const VIEWS = ['vLogin','vPw','vList','vEdit','vLink','vReport'];
+const VIEWS = ['vLogin','vPw','vMain','vSet','vAssign','vLink','vReport'];
 function view(...ids){ VIEWS.forEach(v => $(v).classList.toggle('hide', !ids.includes(v))); window.scrollTo(0, 0); }
 function fmtDate(d){ if(!d) return ''; const p = String(d).split('-'); return (+p[1]) + '/' + (+p[2]); }
 function fmtTime(ts){ if(!ts) return '—'; const d = new Date(ts); return (d.getMonth()+1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
@@ -290,7 +339,7 @@ $('lgBtn').onclick = async () => {
 ['lgUser','lgPass','lgPass2'].forEach(id => $(id).addEventListener('keydown', e => { if(e.key === 'Enter') $('lgBtn').click(); }));
 $('outBtn').onclick = async () => { try{ await rpc('vc_logout', {p_token:getTok()}); }catch(e){} setTok(''); showLogin(''); };
 $('pwBtn').onclick = () => { view('vPw'); $('pwMsg').textContent = ''; $('pwOld').value = $('pwNew').value = ''; $('pwOld').focus(); };
-$('pwBack').onclick = () => loadList();
+$('pwBack').onclick = () => loadList(tab);
 $('pwSave').onclick = async () => {
   const m = $('pwMsg'); m.className = 'msg bad';
   if($('pwNew').value.length < 6){ m.textContent = '新密碼至少 6 個字'; return; }
@@ -301,45 +350,90 @@ $('pwSave').onclick = async () => {
   }catch(e){ if(e.message !== 'auth') netErr(m); }
 };
 
-// ---------- 作業列表 ----------
-let items = [];
-async function loadList(){
-  view('vList'); $('pwBtn').classList.remove('hide'); $('outBtn').classList.remove('hide');
-  $('aList').innerHTML = '<div class="empty">載入中⋯</div>';
-  try{
-    const r = await arpc('vc_list');
-    items = r.items || [];
-    renderList();
-  }catch(e){ if(e.message !== 'auth') $('aList').innerHTML = '<div class="empty">連不上資料庫，請確認網路後重新整理。</div>'; }
-}
-function renderList(){
-  if(!items.length){ $('aList').innerHTML = '<div class="empty">還沒有作業。按右上角「出新作業」開始。</div>'; return; }
-  $('aList').innerHTML = items.map(a =>
-    '<div class="aitem"><div><div class="tt">' + esc(a.title) + ' ' + (a.is_open ? '<span class="tag ok">開放中</span>' : '<span class="tag off">已關閉</span>') + '</div>' +
-    '<div class="mt">代碼 <span class="code">' + esc(a.code) + '</span>｜' + a.word_count + ' 個單字｜答對 ' + a.goal + ' 題或登頂即完成' + (a.due_date ? '｜截止 ' + fmtDate(a.due_date) : '') +
-    '｜<b>' + a.completed + '</b> 人完成、' + a.played + ' 人玩過</div></div>' +
-    '<div class="acts"><button class="btn sm dk" data-act="report" data-code="' + esc(a.code) + '">作業總表</button>' +
-    '<button class="btn sm" data-act="link" data-code="' + esc(a.code) + '">連結 / QR</button>' +
-    '<button class="btn sm" data-act="edit" data-code="' + esc(a.code) + '">編輯</button>' +
-    '<button class="btn sm" data-act="toggle" data-code="' + esc(a.code) + '">' + (a.is_open ? '關閉' : '重新開放') + '</button>' +
-    '<button class="btn sm danger" data-act="del" data-code="' + esc(a.code) + '">刪除</button></div></div>').join('');
-}
-$('aList').onclick = async e => {
-  const b = e.target.closest('button[data-act]'); if(!b) return;
-  const code = b.dataset.code, a = items.find(x => x.code === code);
-  const act = b.dataset.act;
-  if(act === 'report') openReport(code);
-  else if(act === 'link') showLink(a.code, a.title, 'vList');
-  else if(act === 'edit') openEdit(code);
-  else if(act === 'toggle'){ b.disabled = true; try{ await arpc('vc_set_open', {p_code:code, p_open:!a.is_open}); loadList(); }catch(e){ b.disabled = false; } }
-  else if(act === 'del'){
-    if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent = '確定刪除？成績也會刪掉'; setTimeout(() => { if(b.isConnected){ b.classList.remove('sure'); b.textContent = '刪除'; } }, 5000); return; }
-    b.disabled = true; try{ await arpc('vc_delete_assignment', {p_code:code}); loadList(); }catch(e){ b.disabled = false; }
-  }
+// ---------- 遊戲清單（之後新增遊戲在這裡加） ----------
+const GAMES = {
+  climb:{name:'獨立山登頂賽', desc:'答題爬山、闖事件、用道具超車，最後插旗登頂', ready:true, goalHint:'學生登頂一次也算完成。'},
+  market:{name:'信心市集', desc:'先下注再答題，練「我到底會不會」', ready:false},
+  fog:{name:'霧中山徑', desc:'答錯的字會變成霧精追著你', ready:false}
 };
-$('newBtn').onclick = () => openEdit(null);
+function gameName(g){ return (GAMES[g] && GAMES[g].name) || g; }
 
-// ---------- 出作業 ----------
+// ---------- 主畫面：作業／題庫 ----------
+let items = [], sets = [], tab = 'hw', serverNow = Date.now();
+function setTab(t){
+  tab = t;
+  $('tabHw').classList.toggle('on', t === 'hw'); $('tabSets').classList.toggle('on', t === 'sets');
+  $('pHw').classList.toggle('hide', t !== 'hw'); $('pSets').classList.toggle('hide', t !== 'sets');
+}
+$('tabHw').onclick = () => setTab('hw');
+$('tabSets').onclick = () => setTab('sets');
+async function loadList(t){
+  if(t) setTab(t);
+  view('vMain'); $('pwBtn').classList.remove('hide'); $('outBtn').classList.remove('hide');
+  $('hwTable').innerHTML = '<tr><td class="empty">載入中⋯</td></tr>'; $('setList').innerHTML = '';
+  try{
+    const [r, s] = await Promise.all([arpc('vc_list'), arpc('vc_list_sets')]);
+    items = r.items || []; sets = s.items || []; serverNow = r.now ? new Date(r.now).getTime() : Date.now();
+    renderHw(); renderSets();
+  }catch(e){ if(e.message !== 'auth') $('hwTable').innerHTML = '<tr><td class="empty">連不上資料庫，請確認網路後重新整理。</td></tr>'; }
+}
+function isEnded(a){ return !a.is_open || (a.due_at && new Date(a.due_at).getTime() <= serverNow); }
+function dueChip(a){
+  if(!a.is_open) return '<span class="due gray">已關閉</span>';
+  if(!a.due_at) return '<span class="due none">沒有截止時間</span>';
+  const t = new Date(a.due_at).getTime();
+  if(t <= serverNow) return '<span class="due gray">已截止 ' + fmtTime(a.due_at) + '</span>';
+  return '<span class="due ' + (t - serverNow < 48 * 3600e3 ? 'orange' : 'green') + '">截止 ' + fmtTime(a.due_at) + '</span>';
+}
+function renderHw(){
+  const f = $('hwFilter').value;
+  const list = items.filter(a => f === 'all' || (f === 'active' ? !isEnded(a) : isEnded(a)));
+  if(!items.length){ $('hwTable').innerHTML = '<tr><td class="empty">還沒有作業。先到「單字題庫」建立題庫，再按「指派作業」。</td></tr>'; return; }
+  $('hwTable').innerHTML = '<thead><tr><th>作業名稱</th><th>學生</th><th>完成</th><th>完成條件</th><th>狀態</th><th></th></tr></thead><tbody>' +
+    (list.length ? list.map(a =>
+      '<tr><td><div class="tt">' + esc(a.title) + '</div><div class="meta2">' + esc(gameName(a.game)) + '｜' + (a.set_title ? '題庫：' + esc(a.set_title) : '題庫已刪除') + '｜' + a.word_count + ' 字｜代碼 <span class="code">' + esc(a.code) + '</span></div></td>' +
+      '<td class="num">' + a.played + ' 人</td>' +
+      '<td class="num"><b>' + a.completed + '</b> / ' + a.played + '</td>' +
+      '<td class="nw">答對 ' + a.goal + ' 題' + (a.game === 'climb' ? '<br><span class="meta2">或登頂一次</span>' : '') + '</td>' +
+      '<td>' + dueChip(a) + '</td>' +
+      '<td><div class="menu"><button class="btn sm dk" data-act="report" data-code="' + esc(a.code) + '">總表</button>' +
+      '<button class="btn sm" data-act="link" data-code="' + esc(a.code) + '">連結 / QR</button>' +
+      '<button class="btn sm" data-act="edit" data-code="' + esc(a.code) + '">設定</button>' +
+      '<button class="btn sm danger" data-act="del" data-code="' + esc(a.code) + '">刪除</button></div></td></tr>').join('')
+      : '<tr><td colspan="6" class="empty">沒有符合的作業。</td></tr>') + '</tbody>';
+}
+$('hwFilter').onchange = renderHw;
+function confirmBtn(b, text, then){
+  if(!b.classList.contains('sure')){ const old = b.textContent; b.classList.add('sure'); b.textContent = text; setTimeout(() => { if(b.isConnected){ b.classList.remove('sure'); b.textContent = old; } }, 5000); return; }
+  b.disabled = true; then().catch(() => { b.disabled = false; });
+}
+$('hwTable').onclick = e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const code = b.dataset.code, a = items.find(x => x.code === code), act = b.dataset.act;
+  if(act === 'report') openReport(code);
+  else if(act === 'link') showLink(a.code, a.title, 'hw');
+  else if(act === 'edit') openAssign(null, a);
+  else if(act === 'del') confirmBtn(b, '確定刪除？成績也會刪掉', async () => { await arpc('vc_delete_assignment', {p_code:code}); loadList(); });
+};
+function renderSets(){
+  if(!sets.length){ $('setList').innerHTML = '<div class="empty">還沒有題庫。按「新增題庫」貼上單字。</div>'; return; }
+  $('setList').innerHTML = sets.map(s =>
+    '<div class="set"><div class="tt">' + esc(s.title) + '</div><div class="meta2">' + s.word_count + ' 個單字｜指派過 ' + s.assigned + ' 次｜更新 ' + fmtTime(s.updated_at) + '</div>' +
+    '<div class="menu"><button class="btn sm pri" data-act="assign" data-id="' + s.id + '">指派作業</button>' +
+    '<button class="btn sm" data-act="edit" data-id="' + s.id + '">編輯單字</button>' +
+    '<button class="btn sm danger" data-act="del" data-id="' + s.id + '">刪除</button></div></div>').join('');
+}
+$('setList').onclick = e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const id = +b.dataset.id, act = b.dataset.act;
+  if(act === 'assign') openAssign(id);
+  else if(act === 'edit') openSet(id);
+  else if(act === 'del') confirmBtn(b, '確定刪除？已發的作業不受影響', async () => { await arpc('vc_delete_set', {p_id:id}); loadList('sets'); });
+};
+$('assignBtn').onclick = () => { if(!sets.length){ setTab('sets'); openSet(null); return; } openAssign(null); };
+$('newSetBtn').onclick = () => openSet(null);
+
+// ---------- 單字題庫編輯 ----------
 // 一行一個單字：英文在前、中文在後（也接受中文在前）；可以用空白、逗號、Tab 分開
 function parseWords(text){
   const words = [], bad = [], seen = {};
@@ -363,55 +457,113 @@ function parseWords(text){
   return {words, bad};
 }
 window.parseWords = parseWords;
-let editCode = null;
-async function openEdit(code){
-  editCode = code; $('edMsg').textContent = '';
-  $('edTitle').textContent = code ? '編輯作業' : '出新作業';
-  $('edOpenBox').classList.toggle('hide', !code);
-  if(code){
-    view('vEdit'); $('edWords').value = '載入中⋯';
+let editSet = null;
+async function openSet(id){
+  editSet = id; $('stMsg').textContent = '';
+  $('stTitle').textContent = id ? '編輯單字題庫' : '新增單字題庫';
+  $('stNote').textContent = id ? '改單字不會影響已經指派出去的作業；之後指派的作業才會用新的單字。' : '';
+  view('vSet');
+  if(id){
+    $('stWords').value = '載入中⋯';
     try{
-      const r = await arpc('vc_get_admin', {p_code:code});
-      if(!r.ok){ loadList(); return; }
-      $('edName').value = r.title; $('edWords').value = r.words.map(w => w.en + ' ' + w.zh).join('\n');
-      $('edGoal').value = r.goal; $('edDue').value = r.due_date || ''; $('edOpen').checked = r.is_open;
+      const r = await arpc('vc_get_set', {p_id:id});
+      if(!r.ok){ loadList('sets'); return; }
+      $('stName').value = r.title; $('stWords').value = r.words.map(w => w.en + ' ' + w.zh).join('\n');
     }catch(e){ return; }
-  }else{
-    $('edName').value = ''; $('edWords').value = ''; $('edGoal').value = 40; $('edDue').value = ''; $('edOpen').checked = true;
-    view('vEdit');
-  }
-  preview(); $('edName').focus();
+  }else{ $('stName').value = ''; $('stWords').value = ''; }
+  preview(); $('stName').focus();
 }
 function preview(){
-  const {words, bad} = parseWords($('edWords').value);
+  const {words, bad} = parseWords($('stWords').value);
   let h = '已辨識 <b>' + words.length + '</b> 個單字' + (words.length < 4 ? '（至少要 4 個）' : '') +
     (words.length ? '<div class="chips">' + words.slice(0, 40).map(w => '<span>' + esc(w.en) + '｜' + esc(w.zh) + '</span>').join('') + (words.length > 40 ? '<span>⋯</span>' : '') + '</div>' : '');
   if(bad.length) h += '<div class="badl" style="margin-top:6px">看不懂這幾行（需要英文和中文）：' + bad.slice(0, 8).map(b => '第 ' + b.n + ' 行「' + esc(b.line) + '」').join('、') + '</div>';
-  $('edPrev').innerHTML = h;
+  $('stPrev').innerHTML = h;
 }
-$('edWords').addEventListener('input', preview);
-$('edCancel').onclick = () => loadList();
-$('edSave').onclick = async () => {
-  const m = $('edMsg'); m.className = 'msg bad';
-  const title = $('edName').value.trim(), {words, bad} = parseWords($('edWords').value), goal = parseInt($('edGoal').value, 10);
-  if(!title){ m.textContent = '請填作業名稱'; $('edName').focus(); return; }
+$('stWords').addEventListener('input', preview);
+$('stCancel').onclick = () => loadList('sets');
+async function saveSet(thenAssign){
+  const m = $('stMsg'); m.className = 'msg bad';
+  const title = $('stName').value.trim(), {words, bad} = parseWords($('stWords').value);
+  if(!title){ m.textContent = '請填題庫名稱'; $('stName').focus(); return; }
   if(words.length < 4){ m.textContent = '至少要 4 個單字'; return; }
-  if(words.length > 300){ m.textContent = '一份作業最多 300 個單字'; return; }
+  if(words.length > 300){ m.textContent = '一個題庫最多 300 個單字'; return; }
   if(bad.length){ m.textContent = '有 ' + bad.length + ' 行看不懂，請修正或刪掉（見上方紅字）'; return; }
-  if(!(goal >= 5 && goal <= 500)){ m.textContent = '答對題數請填 5 到 500'; return; }
-  $('edSave').disabled = true;
+  $('stSave').disabled = $('stSaveAssign').disabled = true;
   try{
-    const r = await arpc('vc_save_assignment', {p_code:editCode, p_title:title, p_words:words, p_goal:goal, p_due:$('edDue').value || null, p_open:editCode ? $('edOpen').checked : true});
+    const r = await arpc('vc_save_set', {p_id:editSet, p_title:title, p_words:words});
     if(r.ok){
-      if(!editCode){ items.unshift({code:r.code, title}); showLink(r.code, title, 'vList', true); }
-      else loadList();
-    }else m.textContent = {title:'作業名稱不能空白或太長', count:'單字數量要在 4 到 300 個之間', goal:'答對題數請填 5 到 500', notfound:'找不到這份作業'}[r.error] || '儲存失敗';
+      const s = await arpc('vc_list_sets'); sets = s.items || [];
+      if(thenAssign) openAssign(r.id); else loadList('sets');
+    }else m.textContent = {title:'題庫名稱不能空白或太長', count:'至少要 4 個單字', notfound:'找不到這個題庫'}[r.error] || '儲存失敗';
   }catch(e){ if(e.message !== 'auth') netErr(m); }
-  $('edSave').disabled = false;
+  $('stSave').disabled = $('stSaveAssign').disabled = false;
+}
+$('stSave').onclick = () => saveSet(false);
+$('stSaveAssign').onclick = () => saveSet(true);
+
+// ---------- 指派作業／作業設定 ----------
+let editAsg = null, pickGame = 'climb';
+function pad(n){ return String(n).padStart(2, '0'); }
+function toLocalInput(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function renderGames(){
+  $('asGames').innerHTML = Object.entries(GAMES).map(([k, g]) =>
+    '<button class="game' + (k === pickGame ? ' sel' : '') + '" data-g="' + k + '"' + (g.ready && !editAsg ? '' : ' disabled') + '><b>' + esc(g.name) + '</b><small>' + (g.ready ? esc(g.desc) : '製作中，之後開放') + '</small></button>').join('');
+  $('asGoalHint').textContent = (GAMES[pickGame] && GAMES[pickGame].goalHint) || '';
+}
+$('asGames').onclick = e => { const b = e.target.closest('.game'); if(!b || b.disabled) return; pickGame = b.dataset.g; renderGames(); };
+function defaultName(){
+  const s = sets.find(x => x.id === +$('asSet').value), d = new Date();
+  return (s ? s.title : '單字作業') + ' HW - ' + (d.getMonth()+1) + '/' + d.getDate();
+}
+let nameTouched = false;
+$('asName').addEventListener('input', () => { nameTouched = true; });
+$('asSet').onchange = () => { if(!nameTouched) $('asName').value = defaultName(); };
+function openAssign(setId, a){
+  editAsg = a || null; nameTouched = !!a; $('asMsg').textContent = '';
+  $('asTitle').textContent = a ? '作業設定' : '指派作業';
+  $('asSet').innerHTML = a ? '<option>' + esc(a.set_title || '（題庫已刪除）') + '</option>' : sets.map(s => '<option value="' + s.id + '">' + esc(s.title) + '（' + s.word_count + ' 字）</option>').join('');
+  $('asSet').disabled = !!a;
+  if(setId) $('asSet').value = String(setId);
+  pickGame = a ? a.game : 'climb';
+  renderGames();
+  if(a){
+    $('asName').value = a.title; $('asGoal').value = a.goal; $('asDue').value = a.due_at ? toLocalInput(new Date(a.due_at)) : ''; $('asOpen').checked = a.is_open;
+  }else{
+    $('asName').value = defaultName(); $('asGoal').value = 40;
+    const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(23, 59, 0, 0); $('asDue').value = toLocalInput(d);
+  }
+  $('asOpenBox').classList.toggle('hide', !a);
+  $('asSave').textContent = a ? '儲存設定' : '建立作業並產生連結';
+  view('vAssign'); $('asName').focus();
+}
+$('asCancel').onclick = () => loadList(editAsg ? 'hw' : tab);
+$('asSave').onclick = async () => {
+  const m = $('asMsg'); m.className = 'msg bad';
+  const title = $('asName').value.trim(), goal = parseInt($('asGoal').value, 10), dueV = $('asDue').value;
+  if(!title){ m.textContent = '請填作業名稱'; return; }
+  if(!(goal >= 5 && goal <= 500)){ m.textContent = '答對題數請填 5 到 500'; return; }
+  const due = dueV ? new Date(dueV) : null;
+  if(dueV && isNaN(due)){ m.textContent = '截止時間格式不對'; return; }
+  if(due && !editAsg && due.getTime() <= Date.now()){ m.textContent = '截止時間要在現在之後'; return; }
+  $('asSave').disabled = true;
+  try{
+    if(editAsg){
+      const r = await arpc('vc_update_assignment', {p_code:editAsg.code, p_title:title, p_goal:goal, p_due:due ? due.toISOString() : null, p_open:$('asOpen').checked});
+      if(r.ok) loadList('hw'); else m.textContent = '儲存失敗';
+    }else{
+      const sid = +$('asSet').value;
+      if(!sid){ m.textContent = '請先選題庫'; $('asSave').disabled = false; return; }
+      const r = await arpc('vc_assign', {p_set:sid, p_game:pickGame, p_title:title, p_goal:goal, p_due:due ? due.toISOString() : null});
+      if(r.ok){ setTab('hw'); showLink(r.code, title, 'hw', true); }
+      else m.textContent = {notfound:'找不到這個題庫', title:'作業名稱不能空白或太長', goal:'答對題數請填 5 到 500', game:'遊戲選擇有誤'}[r.error] || '建立失敗';
+    }
+  }catch(e){ if(e.message !== 'auth') netErr(m); }
+  $('asSave').disabled = false;
 };
 
 // ---------- 連結與 QR ----------
-let linkBack = 'vList';
+let linkBack = 'hw';
 function showLink(code, title, back, fresh){
   linkBack = back;
   const url = studentUrl(code);
@@ -436,7 +588,7 @@ $('lkCopy').onclick = async () => {
   catch(e){ $('lkUrl').select(); $('lkMsg').textContent = '請按 Ctrl+C 複製'; }
 };
 $('lkBig').onclick = () => { const b = $('lbox').classList.toggle('big'); $('lkBig').textContent = b ? '縮小' : '放大給全班看'; };
-$('lkClose').onclick = () => { if(linkBack === 'vReport') view('vReport'); else loadList(); };
+$('lkClose').onclick = () => { if(linkBack === 'vReport') view('vReport'); else loadList('hw'); };
 
 // ---------- 作業總表（版面 A） ----------
 let rp = null, sortKey = 'name', sortDir = 1, openKey = null;
@@ -460,7 +612,7 @@ function sortVal(s, k){
 function renderReport(){
   const a = rp.assignment, ss = rp.students.slice();
   $('rpTitle').textContent = a.title;
-  $('rpMeta').innerHTML = '代碼 <span class="code">' + esc(a.code) + '</span>｜' + a.words.length + ' 個單字｜完成條件：登頂一次，或累計答對 ' + a.goal + ' 題' + (a.due_date ? '｜截止 ' + fmtDate(a.due_date) : '') + '｜' + (a.is_open ? '開放中' : '已關閉');
+  $('rpMeta').innerHTML = esc(gameName(a.game)) + '｜代碼 <span class="code">' + esc(a.code) + '</span>｜' + a.words.length + ' 個單字｜完成條件：' + (a.game === 'climb' ? '登頂一次，或' : '') + '累計答對 ' + a.goal + ' 題' + (a.due_at ? '｜截止 ' + fmtTime(a.due_at) : '') + '｜' + (a.active ? '進行中' : !a.is_open ? '已關閉' : '已截止');
   const done = ss.filter(s => s.completed_at).length;
   const tc = ss.reduce((x, s) => x + s.correct, 0), tw = ss.reduce((x, s) => x + s.wrong, 0);
   const sm = ss.reduce((x, s) => x + s.summits, 0);
@@ -543,7 +695,7 @@ async function refreshReport(){
   try{ const r = await arpc('vc_report', {p_code:code}); if(r.ok){ rp = r; renderReport(); } }catch(e){}
 }
 $('rpRefresh').onclick = async () => { $('rpMsg').className = 'msg good'; $('rpMsg').textContent = '更新中⋯'; await refreshReport(); $('rpMsg').textContent = '已更新 ' + fmtTime(new Date()); };
-$('rpBack').onclick = () => loadList();
+$('rpBack').onclick = () => loadList('hw');
 $('rpLink').onclick = () => showLink(rp.assignment.code, rp.assignment.title, 'vReport');
 $('rpCsv').onclick = async () => {
   const a = rp.assignment;

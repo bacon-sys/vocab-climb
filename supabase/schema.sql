@@ -1,4 +1,5 @@
--- 獨立山登頂賽（單字作業遊戲）資料庫
+-- 單字作業遊戲（獨立山登頂賽等）資料庫
+-- 架構：單字題庫（vc_sets）→ 每次指派一份作業（vc_assignments，有自己的代碼、遊戲、截止時間）→ 學生進度（vc_progress）
 -- 放在 Supabase「homework-tracker new」專案，資料表與函式都用 vc_ 開頭，不影響其他遊戲。
 -- 資料表全部開啟 RLS、不開放直接讀寫；網頁只能透過下面的 vc_ 函式存取。
 
@@ -13,12 +14,22 @@ create table if not exists public.vc_sessions (
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '30 days'
 );
+create table if not exists public.vc_sets (
+  id bigint generated always as identity primary key,
+  title text not null,
+  words jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- 作業：指派時把題庫單字複製一份，之後改題庫不會影響已經發出去的作業
 create table if not exists public.vc_assignments (
   code text primary key,
+  set_id bigint references public.vc_sets(id) on delete set null,
+  game text not null default 'climb',
   title text not null,
   words jsonb not null,
   goal int not null default 40,
-  due_date date,
+  due_at timestamptz,
   is_open boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -41,14 +52,32 @@ create table if not exists public.vc_progress (
   primary key (code, name_key)
 );
 comment on table public.vc_teacher is '登頂賽老師帳號（只有一位）；只透過 vc_ 函式存取';
-comment on table public.vc_assignments is '登頂賽作業：單字、完成條件、截止日';
+comment on table public.vc_sets is '單字題庫：可以重複指派成不同遊戲的作業';
+comment on table public.vc_assignments is '每次指派的作業：題庫單字、遊戲、完成條件、截止時間';
 comment on table public.vc_progress is '登頂賽學生進度：以作業代碼＋姓名累計';
 
 alter table public.vc_teacher enable row level security;
 alter table public.vc_sessions enable row level security;
+alter table public.vc_sets enable row level security;
 alter table public.vc_assignments enable row level security;
 alter table public.vc_progress enable row level security;
-revoke all on public.vc_teacher, public.vc_sessions, public.vc_assignments, public.vc_progress from anon, authenticated;
+revoke all on public.vc_teacher, public.vc_sessions, public.vc_sets, public.vc_assignments, public.vc_progress from anon, authenticated;
+
+-- 單字清理：只留英文、中文都有的，去掉重複，最多 300 個
+create or replace function public.vc_clean_words(p jsonb) returns jsonb
+language sql immutable set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('en', x.en, 'zh', x.zh) order by x.ord), '[]'::jsonb)
+  from (select distinct on (lower(en)) en, zh, ord from (
+          select left(regexp_replace(trim(w->>'en'), '\s+', ' ', 'g'), 40) en, left(trim(w->>'zh'), 40) zh, o ord
+          from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]'::jsonb end) with ordinality t(w, o)
+          where length(trim(coalesce(w->>'en', ''))) > 0 and length(trim(coalesce(w->>'zh', ''))) > 0) y
+        order by lower(en), ord limit 300) x;
+$$;
+-- 作業是否還能記錄成績：開放中而且沒過截止時間
+create or replace function public.vc_active(a public.vc_assignments) returns boolean
+language sql stable set search_path = public as $$
+  select a.is_open and (a.due_at is null or a.due_at > now());
+$$;
 
 -- 姓名比對：去掉空白、英文不分大小寫
 create or replace function public.vc_norm(t text) returns text
@@ -118,63 +147,101 @@ begin
   return json_build_object('ok', true);
 end $$;
 
--- ---------- 作業管理（老師） ----------
-create or replace function public.vc_list(p_token text) returns json
+-- ---------- 單字題庫（老師） ----------
+create or replace function public.vc_list_sets(p_token text) returns json
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
   return json_build_object('ok', true, 'items', coalesce((
+    select json_agg(x order by x.updated_at desc) from (
+      select s.id, s.title, s.updated_at, jsonb_array_length(s.words) as word_count,
+        (select count(*) from vc_assignments a where a.set_id = s.id) as assigned
+      from vc_sets s) x), '[]'::json));
+end $$;
+
+create or replace function public.vc_get_set(p_token text, p_id bigint) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare t vc_sets;
+begin
+  if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
+  select * into t from vc_sets where id = p_id;
+  if t.id is null then return json_build_object('ok', false, 'error', 'notfound'); end if;
+  return json_build_object('ok', true, 'id', t.id, 'title', t.title, 'words', t.words);
+end $$;
+
+create or replace function public.vc_save_set(p_token text, p_id bigint, p_title text, p_words jsonb) returns json
+language plpgsql security definer set search_path = public as $$
+declare w jsonb; nid bigint;
+begin
+  if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
+  if length(trim(coalesce(p_title, ''))) = 0 or length(p_title) > 60 then return json_build_object('ok', false, 'error', 'title'); end if;
+  w := vc_clean_words(p_words);
+  if jsonb_array_length(w) < 4 then return json_build_object('ok', false, 'error', 'count'); end if;
+  if p_id is null then
+    insert into vc_sets(title, words) values (trim(p_title), w) returning id into nid;
+  else
+    update vc_sets set title = trim(p_title), words = w, updated_at = now() where id = p_id returning id into nid;
+    if nid is null then return json_build_object('ok', false, 'error', 'notfound'); end if;
+  end if;
+  return json_build_object('ok', true, 'id', nid, 'word_count', jsonb_array_length(w));
+end $$;
+
+create or replace function public.vc_delete_set(p_token text, p_id bigint) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
+  delete from vc_sets where id = p_id;
+  return json_build_object('ok', found);
+end $$;
+
+-- ---------- 指派作業（老師） ----------
+create or replace function public.vc_assign(p_token text, p_set bigint, p_game text, p_title text, p_goal int, p_due timestamptz) returns json
+language plpgsql security definer set search_path = public as $$
+declare t vc_sets; c text; chars text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+begin
+  if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
+  select * into t from vc_sets where id = p_set;
+  if t.id is null then return json_build_object('ok', false, 'error', 'notfound'); end if;
+  if coalesce(p_game, '') !~ '^[a-z]{2,20}$' then return json_build_object('ok', false, 'error', 'game'); end if;
+  if length(trim(coalesce(p_title, ''))) = 0 or length(p_title) > 80 then return json_build_object('ok', false, 'error', 'title'); end if;
+  if p_goal is null or p_goal < 5 or p_goal > 500 then return json_build_object('ok', false, 'error', 'goal'); end if;
+  loop
+    c := '';
+    for i in 1..6 loop c := c || substr(chars, 1 + floor(random() * length(chars))::int, 1); end loop;
+    exit when not exists (select 1 from vc_assignments where code = c);
+  end loop;
+  insert into vc_assignments(code, set_id, game, title, words, goal, due_at)
+    values (c, t.id, p_game, trim(p_title), t.words, p_goal, p_due);
+  return json_build_object('ok', true, 'code', c);
+end $$;
+
+create or replace function public.vc_list(p_token text) returns json
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
+  return json_build_object('ok', true, 'now', now(), 'items', coalesce((
     select json_agg(x order by x.created_at desc) from (
-      select a.code, a.title, a.goal, a.due_date, a.is_open, a.created_at, jsonb_array_length(a.words) as word_count,
+      select a.code, a.title, a.game, a.goal, a.due_at, a.is_open, a.created_at, a.set_id,
+        (select s.title from vc_sets s where s.id = a.set_id) as set_title,
+        jsonb_array_length(a.words) as word_count,
         (select count(*) from vc_progress p where p.code = a.code) as played,
         (select count(*) from vc_progress p where p.code = a.code and p.completed_at is not null) as completed
       from vc_assignments a) x), '[]'::json));
 end $$;
 
-create or replace function public.vc_get_admin(p_token text, p_code text) returns json
-language plpgsql stable security definer set search_path = public as $$
-declare a vc_assignments;
+create or replace function public.vc_update_assignment(p_token text, p_code text, p_title text, p_goal int, p_due timestamptz, p_open boolean) returns json
+language plpgsql security definer set search_path = public as $$
 begin
   if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
-  select * into a from vc_assignments where code = upper(p_code);
-  if a.code is null then return json_build_object('ok', false, 'error', 'notfound'); end if;
-  return json_build_object('ok', true, 'code', a.code, 'title', a.title, 'words', a.words, 'goal', a.goal, 'due_date', a.due_date, 'is_open', a.is_open);
-end $$;
-
-create or replace function public.vc_save_assignment(p_token text, p_code text, p_title text, p_words jsonb, p_goal int, p_due date, p_open boolean)
-returns json language plpgsql security definer set search_path = public, extensions as $$
-declare c text; n int; ok_words jsonb;
-  chars text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-begin
-  if not vc_auth(p_token) then return json_build_object('ok', false, 'error', 'auth'); end if;
-  if length(trim(coalesce(p_title, ''))) = 0 or length(p_title) > 60 then
-    return json_build_object('ok', false, 'error', 'title'); end if;
-  if jsonb_typeof(p_words) <> 'array' then return json_build_object('ok', false, 'error', 'words'); end if;
-  select coalesce(jsonb_agg(jsonb_build_object('en', left(trim(w->>'en'), 40), 'zh', left(trim(w->>'zh'), 40))), '[]'::jsonb)
-    into ok_words
-    from jsonb_array_elements(p_words) w
-    where length(trim(coalesce(w->>'en', ''))) > 0 and length(trim(coalesce(w->>'zh', ''))) > 0;
-  n := jsonb_array_length(ok_words);
-  if n < 4 or n > 300 then return json_build_object('ok', false, 'error', 'count'); end if;
+  if length(trim(coalesce(p_title, ''))) = 0 or length(p_title) > 80 then return json_build_object('ok', false, 'error', 'title'); end if;
   if p_goal is null or p_goal < 5 or p_goal > 500 then return json_build_object('ok', false, 'error', 'goal'); end if;
-  if p_code is null or p_code = '' then
-    loop
-      c := '';
-      for i in 1..6 loop c := c || substr(chars, 1 + floor(random() * length(chars))::int, 1); end loop;
-      exit when not exists (select 1 from vc_assignments where code = c);
-    end loop;
-    insert into vc_assignments(code, title, words, goal, due_date, is_open)
-      values (c, trim(p_title), ok_words, p_goal, p_due, coalesce(p_open, true));
-  else
-    c := upper(p_code);
-    update vc_assignments set title = trim(p_title), words = ok_words, goal = p_goal, due_date = p_due,
-      is_open = coalesce(p_open, true), updated_at = now() where code = c;
-    if not found then return json_build_object('ok', false, 'error', 'notfound'); end if;
-    -- 目標題數改了，重新判斷誰已完成
-    update vc_progress set completed_at = coalesce(completed_at, now()), completed_by = coalesce(completed_by, 'correct')
-      where code = c and completed_at is null and total_correct >= p_goal;
-  end if;
-  return json_build_object('ok', true, 'code', c);
+  update vc_assignments set title = trim(p_title), goal = p_goal, due_at = p_due, is_open = coalesce(p_open, true), updated_at = now()
+    where code = upper(p_code);
+  if not found then return json_build_object('ok', false, 'error', 'notfound'); end if;
+  -- 目標題數改了，重新判斷誰已完成
+  update vc_progress set completed_at = now(), completed_by = 'correct'
+    where code = upper(p_code) and completed_at is null and total_correct >= p_goal;
+  return json_build_object('ok', true);
 end $$;
 
 create or replace function public.vc_set_open(p_token text, p_code text, p_open boolean) returns json
@@ -201,7 +268,7 @@ begin
   select * into a from vc_assignments where code = upper(p_code);
   if a.code is null then return json_build_object('ok', false, 'error', 'notfound'); end if;
   return json_build_object('ok', true,
-    'assignment', json_build_object('code', a.code, 'title', a.title, 'words', a.words, 'goal', a.goal, 'due_date', a.due_date, 'is_open', a.is_open),
+    'assignment', json_build_object('code', a.code, 'title', a.title, 'game', a.game, 'words', a.words, 'goal', a.goal, 'due_at', a.due_at, 'is_open', a.is_open, 'active', vc_active(a)),
     'students', coalesce((select json_agg(json_build_object(
         'key', p.name_key, 'name', p.name, 'correct', p.total_correct, 'wrong', p.total_wrong, 'plays', p.plays,
         'summits', p.summits, 'best_ms', p.best_ms, 'words', p.word_stats, 'completed_at', p.completed_at,
@@ -270,7 +337,8 @@ declare a vc_assignments;
 begin
   select * into a from vc_assignments where code = upper(trim(coalesce(p_code, '')));
   if a.code is null then return json_build_object('ok', false, 'error', 'notfound'); end if;
-  return json_build_object('ok', true, 'code', a.code, 'title', a.title, 'words', a.words, 'goal', a.goal, 'due_date', a.due_date, 'is_open', a.is_open);
+  return json_build_object('ok', true, 'code', a.code, 'title', a.title, 'game', a.game, 'words', a.words, 'goal', a.goal,
+    'due_at', a.due_at, 'is_open', a.is_open, 'active', vc_active(a), 'expired', a.due_at is not null and a.due_at <= now());
 end $$;
 
 create or replace function public.vc_me(p_code text, p_name text) returns json
@@ -300,6 +368,7 @@ begin
   select * into a from vc_assignments where code = upper(coalesce(p_code, ''));
   if a.code is null then return json_build_object('ok', false, 'error', 'notfound'); end if;
   if not a.is_open then return json_build_object('ok', false, 'error', 'closed'); end if;
+  if a.due_at is not null and a.due_at <= now() then return json_build_object('ok', false, 'error', 'expired'); end if;
   nk := vc_norm(p_name);
   if nk = '' or length(trim(p_name)) > 20 then return json_build_object('ok', false, 'error', 'name'); end if;
   c := greatest(0, least(300, coalesce((p->>'correct')::int, 0)));
@@ -339,8 +408,10 @@ end $$;
 revoke all on function public.vc_auth(text), public.vc_new_session() from public, anon, authenticated;
 grant execute on function
   public.vc_status(), public.vc_setup(text, text), public.vc_login(text, text), public.vc_logout(text),
-  public.vc_change_password(text, text, text), public.vc_list(text), public.vc_get_admin(text, text),
-  public.vc_save_assignment(text, text, text, jsonb, int, date, boolean), public.vc_set_open(text, text, boolean),
+  public.vc_change_password(text, text, text), public.vc_list(text),
+  public.vc_list_sets(text), public.vc_get_set(text, bigint), public.vc_save_set(text, bigint, text, jsonb), public.vc_delete_set(text, bigint),
+  public.vc_assign(text, bigint, text, text, int, timestamptz), public.vc_update_assignment(text, text, text, int, timestamptz, boolean),
+  public.vc_set_open(text, text, boolean),
   public.vc_delete_assignment(text, text), public.vc_report(text, text), public.vc_student_delete(text, text, text),
   public.vc_student_rename(text, text, text, text), public.vc_get(text), public.vc_me(text, text),
   public.vc_ghosts(text, text), public.vc_report_run(text, text, jsonb)
