@@ -73,7 +73,7 @@ $('go').onclick = () => openCode($('code').value);
 $('code').addEventListener('keydown', e => { if(e.key === 'Enter') openCode($('code').value); });
 $('code').addEventListener('input', () => { $('msg').textContent = ''; });
 const q = new URLSearchParams(location.search).get('a');
-if(q){ $('code').value = q.toUpperCase(); openCode(q); }
+if(q){ $('code').value = q.toUpperCase(); document.querySelector('.sub').textContent = '正在打開老師給的作業⋯'; openCode(q); }
 }
 </script>
 </body>

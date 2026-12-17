@@ -121,7 +121,7 @@ select.t{width:100%;padding:10px 14px;border:2px solid var(--sand2);border-radiu
   <section id="vMain" class="hide">
     <div class="tabs" role="tablist">
       <button id="tabHw" class="on" role="tab">作業</button>
-      <button id="tabSets" role="tab">單字題庫</button>
+      <button id="tabSets" role="tab">單字題庫（建立／修改）</button>
     </div>
     <div class="card" id="pHw">
       <div class="row" style="margin-bottom:12px">
@@ -146,6 +146,9 @@ select.t{width:100%;padding:10px 14px;border:2px solid var(--sand2);border-radiu
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}
 @media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
 .chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700}
+.setpick{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.setpick select{flex:1 1 280px;width:auto}
+.setbtns{display:flex;gap:10px;flex-wrap:wrap}
 .chk input{width:24px;height:24px}
 </style>
   <section id="vSet" class="hide">
@@ -167,7 +170,8 @@ select.t{width:100%;padding:10px 14px;border:2px solid var(--sand2);border-radiu
     <div class="card">
       <h2 id="asTitle">指派作業</h2>
       <label class="f" for="asSet">單字題庫</label>
-      <select class="t" id="asSet"></select>
+      <div class="setpick"><select class="t" id="asSet"></select><span class="setbtns" id="asSetBtns"><button class="btn dk" id="asNewSet" type="button">＋ 新增題庫</button><button class="btn" id="asEditSet" type="button">修改這個題庫</button></span></div>
+      <p class="hint" id="asSetHint" style="margin:6px 0 0">下拉選單裡沒有要的單字？按「＋ 新增題庫」，貼上單字存好後會自動回到這裡。</p>
       <label class="f">遊戲</label>
       <div class="games" id="asGames"></div>
       <label class="f" for="asName">作業名稱（學生和總表看到的名字）</label>
@@ -388,7 +392,7 @@ function dueChip(a){
 function renderHw(){
   const f = $('hwFilter').value;
   const list = items.filter(a => f === 'all' || (f === 'active' ? !isEnded(a) : isEnded(a)));
-  if(!items.length){ $('hwTable').innerHTML = '<tr><td class="empty">還沒有作業。先到「單字題庫」建立題庫，再按「指派作業」。</td></tr>'; return; }
+  if(!items.length){ $('hwTable').innerHTML = '<tr><td class="empty">還沒有作業。按右上「＋ 指派作業」，在裡面就可以新增單字題庫。</td></tr>'; return; }
   $('hwTable').innerHTML = '<thead><tr><th>作業名稱</th><th>學生</th><th>完成</th><th>完成條件</th><th>狀態</th><th></th></tr></thead><tbody>' +
     (list.length ? list.map(a =>
       '<tr><td><div class="tt">' + esc(a.title) + '</div><div class="meta2">' + esc(gameName(a.game)) + '｜' + (a.set_title ? '題庫：' + esc(a.set_title) : '題庫已刪除') + '｜' + a.word_count + ' 字｜代碼 <span class="code">' + esc(a.code) + '</span></div></td>' +
@@ -430,7 +434,7 @@ $('setList').onclick = e => {
   else if(act === 'edit') openSet(id);
   else if(act === 'del') confirmBtn(b, '確定刪除？已發的作業不受影響', async () => { await arpc('vc_delete_set', {p_id:id}); loadList('sets'); });
 };
-$('assignBtn').onclick = () => { if(!sets.length){ setTab('sets'); openSet(null); return; } openAssign(null); };
+$('assignBtn').onclick = () => openAssign(null);
 $('newSetBtn').onclick = () => openSet(null);
 
 // ---------- 單字題庫編輯 ----------
@@ -457,9 +461,12 @@ function parseWords(text){
   return {words, bad};
 }
 window.parseWords = parseWords;
-let editSet = null;
-async function openSet(id){
-  editSet = id; $('stMsg').textContent = '';
+let editSet = null, setFromAssign = false;
+async function openSet(id, fromAssign){
+  editSet = id; setFromAssign = !!fromAssign; $('stMsg').textContent = '';
+  $('stSave').classList.toggle('hide', setFromAssign);
+  $('stSaveAssign').textContent = setFromAssign ? '儲存，回到指派作業' : '儲存並指派作業';
+  $('stCancel').textContent = setFromAssign ? '取消，回到指派作業' : '取消';
   $('stTitle').textContent = id ? '編輯單字題庫' : '新增單字題庫';
   $('stNote').textContent = id ? '改單字不會影響已經指派出去的作業；之後指派的作業才會用新的單字。' : '';
   view('vSet');
@@ -481,7 +488,7 @@ function preview(){
   $('stPrev').innerHTML = h;
 }
 $('stWords').addEventListener('input', preview);
-$('stCancel').onclick = () => loadList('sets');
+$('stCancel').onclick = () => { if(setFromAssign) view('vAssign'); else loadList('sets'); };
 async function saveSet(thenAssign){
   const m = $('stMsg'); m.className = 'msg bad';
   const title = $('stName').value.trim(), {words, bad} = parseWords($('stWords').value);
@@ -494,7 +501,8 @@ async function saveSet(thenAssign){
     const r = await arpc('vc_save_set', {p_id:editSet, p_title:title, p_words:words});
     if(r.ok){
       const s = await arpc('vc_list_sets'); sets = s.items || [];
-      if(thenAssign) openAssign(r.id); else loadList('sets');
+      if(setFromAssign) backToAssign(r.id);
+      else if(thenAssign) openAssign(r.id); else loadList('sets');
     }else m.textContent = {title:'題庫名稱不能空白或太長', count:'至少要 4 個單字', notfound:'找不到這個題庫'}[r.error] || '儲存失敗';
   }catch(e){ if(e.message !== 'auth') netErr(m); }
   $('stSave').disabled = $('stSaveAssign').disabled = false;
@@ -522,8 +530,9 @@ $('asSet').onchange = () => { if(!nameTouched) $('asName').value = defaultName()
 function openAssign(setId, a){
   editAsg = a || null; nameTouched = !!a; $('asMsg').textContent = '';
   $('asTitle').textContent = a ? '作業設定' : '指派作業';
-  $('asSet').innerHTML = a ? '<option>' + esc(a.set_title || '（題庫已刪除）') + '</option>' : sets.map(s => '<option value="' + s.id + '">' + esc(s.title) + '（' + s.word_count + ' 字）</option>').join('');
+  if(a) $('asSet').innerHTML = '<option>' + esc(a.set_title || '（題庫已刪除）') + '</option>'; else fillSetOptions();
   $('asSet').disabled = !!a;
+  $('asSetBtns').classList.toggle('hide', !!a); $('asSetHint').classList.toggle('hide', !!a);
   if(setId) $('asSet').value = String(setId);
   pickGame = a ? a.game : 'climb';
   renderGames();
@@ -538,6 +547,18 @@ function openAssign(setId, a){
   view('vAssign'); $('asName').focus();
 }
 $('asCancel').onclick = () => loadList(editAsg ? 'hw' : tab);
+function fillSetOptions(){
+  $('asSet').innerHTML = sets.length ? sets.map(s => '<option value="' + s.id + '">' + esc(s.title) + '（' + s.word_count + ' 字）</option>').join('') : '<option value="">（還沒有題庫，請按「＋ 新增題庫」）</option>';
+  $('asEditSet').disabled = !sets.length;
+}
+function backToAssign(id){
+  fillSetOptions(); if(id) $('asSet').value = String(id);
+  if(!nameTouched) $('asName').value = defaultName();
+  $('asMsg').className = 'msg good'; $('asMsg').textContent = '題庫已存好，已幫你選上。';
+  view('vAssign');
+}
+$('asNewSet').onclick = () => openSet(null, true);
+$('asEditSet').onclick = () => { const id = +$('asSet').value; if(id) openSet(id, true); };
 $('asSave').onclick = async () => {
   const m = $('asMsg'); m.className = 'msg bad';
   const title = $('asName').value.trim(), goal = parseInt($('asGoal').value, 10), dueV = $('asDue').value;

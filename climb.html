@@ -53,6 +53,7 @@ button:focus-visible{outline:3px solid var(--earth2);outline-offset:2px}
 label.lbl{display:block;font-weight:500;margin:4px 0 8px}
 input.name{width:100%;font-size:24px;padding:12px 16px;border:2px solid var(--sand2);border-radius:12px;background:#fff;font-family:inherit;color:var(--ink)}
 input.name:focus{outline:none;border-color:var(--earth2)}
+.namehint{color:var(--muted);font-size:16px;margin-top:4px}
 .err{color:var(--bad);font-size:17px;min-height:26px;margin-top:4px}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 4px}
 .mode{background:#fff;border:2px solid var(--sand2);border-radius:12px;padding:14px;text-align:left}
@@ -88,6 +89,7 @@ input.name:focus{outline:none;border-color:var(--earth2)}
         <h2>準備出發</h2>
         <label class="lbl" for="nameIn">你的名字</label>
         <input id="nameIn" class="name" maxlength="20" placeholder="輸入你的姓名" autocomplete="off">
+        <div class="namehint" id="nameHint"></div>
         <div class="err" id="nameErr"></div>
         <label class="lbl">這次要和誰比？</label>
         <div class="modes">
@@ -665,13 +667,16 @@ document.querySelectorAll('.mode').forEach(b => {
     b.classList.add('sel'); mode = b.dataset.mode; $('modeErr').textContent = '';
   };
 });
-$('nameIn').oninput = () => { $('nameErr').textContent = ''; };
+// 記住這台平板上次輸入的名字，下次點連結進來只要按「出發」
+const KEY_NAME = 'vc_player_name';
+(function(){ const n = store(KEY_NAME); if(n){ $('nameIn').value = n; $('nameHint').textContent = '上次用這個名字。不是你的話，請改成自己的名字。'; } })();
+$('nameIn').oninput = () => { $('nameErr').textContent = ''; $('nameHint').textContent = ''; };
 $('nameIn').addEventListener('keydown', e => { if(e.key === 'Enter') $('goBtn').click(); });
 $('goBtn').onclick = async () => {
   const n = $('nameIn').value.trim().replace(/\s+/g, ' ');
   if(!n){ $('nameErr').textContent = '請先輸入你的名字'; $('nameIn').focus(); return; }
   if(WORDS.length < 4){ $('nameErr').textContent = '這份作業的單字少於 4 個，請告訴老師'; return; }
-  player = n;
+  player = n; store(KEY_NAME, n);
   serverMe = null; serverGhosts = [];
   if(asg){
     const b = $('goBtn'); b.disabled = true; b.textContent = '準備中⋯';
