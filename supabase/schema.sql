@@ -44,7 +44,7 @@ create table if not exists public.vc_progress (
   summits int not null default 0,
   best_ms int,
   best_tl jsonb,
-  word_stats jsonb not null default '{}'::jsonb,
+  word_stats jsonb not null default '{}'::jsonb,  -- {en:[答對, 答錯, 全押答錯]}，第三格是信心市集用
   completed_at timestamptz,
   completed_by text,
   first_at timestamptz not null default now(),
@@ -305,7 +305,8 @@ begin
   end if;
   select coalesce(jsonb_object_agg(k, jsonb_build_array(
       coalesce((t.word_stats->k->>0)::int, 0) + coalesce((s.word_stats->k->>0)::int, 0),
-      coalesce((t.word_stats->k->>1)::int, 0) + coalesce((s.word_stats->k->>1)::int, 0))), '{}'::jsonb)
+      coalesce((t.word_stats->k->>1)::int, 0) + coalesce((s.word_stats->k->>1)::int, 0),
+      coalesce((t.word_stats->k->>2)::int, 0) + coalesce((s.word_stats->k->>2)::int, 0))), '{}'::jsonb)
     into merged
     from (select jsonb_object_keys(t.word_stats) k union select jsonb_object_keys(s.word_stats)) ks;
   update vc_progress set
@@ -377,7 +378,8 @@ begin
   ms := (p->>'ms')::int;
   if jsonb_typeof(p->'words') = 'object' then
     select coalesce(jsonb_object_agg(left(k, 40), jsonb_build_array(
-        greatest(0, least(300, coalesce((v->>0)::int, 0))), greatest(0, least(300, coalesce((v->>1)::int, 0))))), '{}'::jsonb)
+        greatest(0, least(300, coalesce((v->>0)::int, 0))), greatest(0, least(300, coalesce((v->>1)::int, 0))),
+        greatest(0, least(300, coalesce((v->>2)::int, 0))))), '{}'::jsonb)
       into stats from (select k, v from jsonb_each(p->'words') e(k, v) limit 300) x;
   else stats := '{}'::jsonb; end if;
 
@@ -394,7 +396,8 @@ begin
     best_tl = case when summit and ms > 0 and (r.best_ms is null or ms < r.best_ms) and jsonb_typeof(p->'tl') = 'array' and jsonb_array_length(p->'tl') <= 800 then p->'tl' else r.best_tl end,
     word_stats = (select coalesce(jsonb_object_agg(k, jsonb_build_array(
         coalesce((r.word_stats->k->>0)::int, 0) + coalesce((stats->k->>0)::int, 0),
-        coalesce((r.word_stats->k->>1)::int, 0) + coalesce((stats->k->>1)::int, 0))), '{}'::jsonb)
+        coalesce((r.word_stats->k->>1)::int, 0) + coalesce((stats->k->>1)::int, 0),
+        coalesce((r.word_stats->k->>2)::int, 0) + coalesce((stats->k->>2)::int, 0))), '{}'::jsonb)
       from (select jsonb_object_keys(r.word_stats) k union select jsonb_object_keys(stats)) ks),
     completed_at = case when r.completed_at is null and (summit or r.summits > 0 or r.total_correct + c >= a.goal) then now() else r.completed_at end,
     completed_by = case when r.completed_at is null and (summit or r.summits > 0) then 'summit'

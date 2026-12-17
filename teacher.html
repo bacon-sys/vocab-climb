@@ -269,6 +269,11 @@ table.tb{width:100%;border-collapse:collapse;font-size:17px;min-width:820px}
       <p class="hint" id="rpNote" style="margin:10px 0 0">點一下學生可以看常錯字，也可以改名或合併打錯的名字。名單只會出現玩過的學生。</p>
       <div class="msg good" id="rpMsg"></div>
     </div>
+    <div class="card hide" id="rpConfCard">
+      <h2>迷思單字：全押卻答錯</h2>
+      <p class="hint" style="margin:-4px 0 10px">學生「很有把握」才會全押。全押還答錯，代表學生以為自己會，其實記錯了，這些字最值得在課堂上再釐清。</p>
+      <div class="scroll" id="rpConf"></div>
+    </div>
     <div class="card">
       <h2>全班最常錯的單字</h2>
       <div class="scroll" id="rpHard"></div>
@@ -356,11 +361,12 @@ $('pwSave').onclick = async () => {
 
 // ---------- 遊戲清單（之後新增遊戲在這裡加） ----------
 const GAMES = {
-  climb:{name:'獨立山登頂賽', desc:'答題爬山、闖事件、用道具超車，最後插旗登頂', ready:true, goalHint:'學生登頂一次也算完成。'},
-  market:{name:'信心市集', desc:'先下注再答題，練「我到底會不會」', ready:false},
+  climb:{name:'獨立山登頂賽', desc:'答題爬山、闖事件、用道具超車，最後插旗登頂', ready:true, goalHint:'學生登頂一次也算完成。', verb:'登頂', alt:'登頂一次'},
+  market:{name:'信心市集', desc:'先下注再答題，賺錢逛市集，湊齊三套收藏', ready:true, goalHint:'學生湊齊三套收藏也算完成。總表會多一份「全押卻答錯」的迷思單字。', verb:'湊齊', alt:'湊齊三套收藏'},
   fog:{name:'霧中山徑', desc:'答錯的字會變成霧精追著你', ready:false}
 };
 function gameName(g){ return (GAMES[g] && GAMES[g].name) || g; }
+function gv(g){ return GAMES[g] || {verb:'達成目標', alt:'達成遊戲目標'}; }
 
 // ---------- 主畫面：作業／題庫 ----------
 let items = [], sets = [], tab = 'hw', serverNow = Date.now();
@@ -398,7 +404,7 @@ function renderHw(){
       '<tr><td><div class="tt">' + esc(a.title) + '</div><div class="meta2">' + esc(gameName(a.game)) + '｜' + (a.set_title ? '題庫：' + esc(a.set_title) : '題庫已刪除') + '｜' + a.word_count + ' 字｜代碼 <span class="code">' + esc(a.code) + '</span></div></td>' +
       '<td class="num">' + a.played + ' 人</td>' +
       '<td class="num"><b>' + a.completed + '</b> / ' + a.played + '</td>' +
-      '<td class="nw">答對 ' + a.goal + ' 題' + (a.game === 'climb' ? '<br><span class="meta2">或登頂一次</span>' : '') + '</td>' +
+      '<td class="nw">答對 ' + a.goal + ' 題' + '<br><span class="meta2">或' + gv(a.game).alt + '</span>' + '</td>' +
       '<td>' + dueChip(a) + '</td>' +
       '<td><div class="menu"><button class="btn sm dk" data-act="report" data-code="' + esc(a.code) + '">總表</button>' +
       '<button class="btn sm" data-act="link" data-code="' + esc(a.code) + '">連結 / QR</button>' +
@@ -600,7 +606,7 @@ function showLink(code, title, back, fresh){
     for(let r = 0; r < n; r++) for(let c = 0; c < n; c++) if(qr.isDark(r, c)) cx.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
     cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '作業連結的 QR code');
     box.appendChild(cv);
-    $('lkDl').href = cv.toDataURL('image/png'); $('lkDl').download = '登頂賽-' + code + '.png';
+    $('lkDl').href = cv.toDataURL('image/png'); $('lkDl').download = '單字作業-' + code + '.png';
   }catch(e){ box.textContent = 'QR code 產生失敗，請直接複製連結。'; }
   view('vLink');
 }
@@ -633,7 +639,7 @@ function sortVal(s, k){
 function renderReport(){
   const a = rp.assignment, ss = rp.students.slice();
   $('rpTitle').textContent = a.title;
-  $('rpMeta').innerHTML = esc(gameName(a.game)) + '｜代碼 <span class="code">' + esc(a.code) + '</span>｜' + a.words.length + ' 個單字｜完成條件：' + (a.game === 'climb' ? '登頂一次，或' : '') + '累計答對 ' + a.goal + ' 題' + (a.due_at ? '｜截止 ' + fmtTime(a.due_at) : '') + '｜' + (a.active ? '進行中' : !a.is_open ? '已關閉' : '已截止');
+  $('rpMeta').innerHTML = esc(gameName(a.game)) + '｜代碼 <span class="code">' + esc(a.code) + '</span>｜' + a.words.length + ' 個單字｜完成條件：' + gv(a.game).alt + '，或累計答對 ' + a.goal + ' 題' + (a.due_at ? '｜截止 ' + fmtTime(a.due_at) : '') + '｜' + (a.active ? '進行中' : !a.is_open ? '已關閉' : '已截止');
   const done = ss.filter(s => s.completed_at).length;
   const tc = ss.reduce((x, s) => x + s.correct, 0), tw = ss.reduce((x, s) => x + s.wrong, 0);
   const sm = ss.reduce((x, s) => x + s.summits, 0);
@@ -641,10 +647,10 @@ function renderReport(){
     ['已完成', done + '<em> / ' + ss.length + ' 人</em>'],
     ['全班正確率', (tc + tw ? Math.round(tc / (tc + tw) * 100) : 0) + '<em>%</em>'],
     ['全班累計答對', tc + '<em> 題</em>'],
-    ['登頂人次', sm + '<em> 次</em>']
+    [gv(a.game).verb + '人次', sm + '<em> 次</em>']
   ].map(x => '<div class="stat"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('');
   ss.sort((x, y) => { const p = sortVal(x, sortKey), q = sortVal(y, sortKey); return (p < q ? -1 : p > q ? 1 : 0) * sortDir || x.name.localeCompare(y.name, 'zh-Hant'); });
-  let h = '<thead><tr>' + COLS.map(c => '<th' + (c.n ? ' class="num"' : '') + '><button data-k="' + c.k + '"' + (sortKey === c.k ? ' class="on"' : '') + '>' + c.t + (sortKey === c.k ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</button></th>').join('') + '</tr></thead><tbody>';
+  let h = '<thead><tr>' + COLS.map(c => '<th' + (c.n ? ' class="num"' : '') + '><button data-k="' + c.k + '"' + (sortKey === c.k ? ' class="on"' : '') + '>' + (c.k === 'summits' ? gv(a.game).verb : c.k === 'best' ? '最快' + gv(a.game).verb : c.t) + (sortKey === c.k ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</button></th>').join('') + '</tr></thead><tbody>';
   if(!ss.length) h += '<tr><td colspan="8" class="empty">還沒有學生玩過這份作業。</td></tr>';
   ss.forEach(s => {
     const ac = acc(s), pct = Math.min(100, Math.round(s.correct / a.goal * 100));
@@ -665,9 +671,11 @@ function renderReport(){
 function wordZh(en){ const w = rp.assignment.words.find(x => x.en === en); return w ? w.zh : ''; }
 function detailRow(s){
   const miss = Object.entries(s.words || {}).filter(([k, v]) => v[1] > 0).sort((x, y) => y[1][1] - x[1][1] || x[1][0] - y[1][0]).slice(0, 8);
-  const how = s.completed_at ? (s.completed_by === 'summit' ? '登頂完成' : '答對題數達標') + '，' + fmtTime(s.completed_at) : '還沒完成，差 ' + Math.max(0, rp.assignment.goal - s.correct) + ' 題或登頂一次';
+  const how = s.completed_at ? (s.completed_by === 'summit' ? gv(rp.assignment.game).verb + '完成' : '答對題數達標') + '，' + fmtTime(s.completed_at) : '還沒完成，差 ' + Math.max(0, rp.assignment.goal - s.correct) + ' 題，或' + gv(rp.assignment.game).alt;
+  const conf = Object.entries(s.words || {}).filter(([k, v]) => (v[2] || 0) > 0).sort((x, y) => y[1][2] - x[1][2]).slice(0, 8);
   return '<tr class="det"><td colspan="8"><div class="dw"><div><b>常錯的字</b>' +
     (miss.length ? '<div class="wlist">' + miss.map(([k, v]) => '<span>' + esc(k) + ' ' + esc(wordZh(k)) + '　錯 <b>' + v[1] + '</b>／對 ' + v[0] + '</span>').join('') + '</div>' : '<div class="hint">沒有答錯過的字</div>') +
+    (rp.assignment.game === 'market' ? '<b style="display:block;margin-top:10px">全押卻答錯（以為自己會）</b>' + (conf.length ? '<div class="wlist">' + conf.map(([k, v]) => '<span>' + esc(k) + ' ' + esc(wordZh(k)) + '　<b>' + v[2] + '</b> 次</span>').join('') + '</div>' : '<div class="hint">沒有，把握都很準</div>') : '') +
     '<div class="hint" style="margin-top:8px">' + how + '｜第一次玩 ' + fmtTime(s.first_at) + '</div></div>' +
     '<div><b>名字打錯了？</b><div class="hint">改成正確名字；如果那個名字已經有紀錄，兩筆會合併。</div>' +
     '<div class="row" style="margin-top:6px"><input class="t" id="rnIn" value="' + esc(s.name) + '" maxlength="20" style="flex:1;min-width:140px" aria-label="新名字">' +
@@ -679,11 +687,26 @@ function renderHard(){
   rp.students.forEach(s => Object.entries(s.words || {}).forEach(([k, v]) => {
     const a = agg[k] || (agg[k] = {c:0, w:0, p:0}); a.c += v[0]; a.w += v[1]; if(v[1] > 0) a.p++;
   }));
+  renderConf();
   const list = Object.entries(agg).filter(([k, v]) => v.w > 0).sort((x, y) => y[1].w - x[1].w || x[1].c - y[1].c).slice(0, 12);
   if(!list.length){ $('rpHard').innerHTML = '<p class="hint">還沒有答錯紀錄。</p>'; return; }
   const max = list[0][1].w;
   $('rpHard').innerHTML = '<table class="hard"><thead><tr><th>單字</th><th>中文</th><th>答錯次數</th><th>答對率</th><th>錯過的人數</th></tr></thead><tbody>' +
     list.map(([k, v]) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(wordZh(k)) + '</td><td><span class="hbar" style="width:' + Math.max(6, Math.round(v.w / max * 120)) + 'px"></span> ' + v.w + '</td><td>' + Math.round(v.c / (v.c + v.w) * 100) + '%</td><td>' + v.p + ' 人</td></tr>').join('') + '</tbody></table>';
+}
+function renderConf(){
+  const on = rp.assignment.game === 'market';
+  $('rpConfCard').classList.toggle('hide', !on);
+  if(!on) return;
+  const agg = {};
+  rp.students.forEach(s => Object.entries(s.words || {}).forEach(([k, v]) => {
+    if(!(v[2] > 0)) return;
+    const a = agg[k] || (agg[k] = {n:0, names:[]}); a.n += v[2]; a.names.push(s.name);
+  }));
+  const list = Object.entries(agg).sort((x, y) => y[1].n - x[1].n || y[1].names.length - x[1].names.length).slice(0, 12);
+  if(!list.length){ $('rpConf').innerHTML = '<p class="hint">還沒有全押答錯的紀錄。</p>'; return; }
+  $('rpConf').innerHTML = '<table class="hard"><thead><tr><th>單字</th><th>中文</th><th>全押答錯</th><th>學生</th></tr></thead><tbody>' +
+    list.map(([k, v]) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(wordZh(k)) + '</td><td>' + v.n + ' 次</td><td>' + v.names.map(esc).join('、') + '</td></tr>').join('') + '</tbody></table>';
 }
 $('rpTable').onclick = async e => {
   const sb = e.target.closest('th button');
@@ -720,7 +743,8 @@ $('rpBack').onclick = () => loadList('hw');
 $('rpLink').onclick = () => showLink(rp.assignment.code, rp.assignment.title, 'vReport');
 $('rpCsv').onclick = async () => {
   const a = rp.assignment;
-  const rows = [['姓名','狀態','累計答對','答錯','正確率','登頂次數','最快登頂','遊玩次數','完成時間','最後遊玩']].concat(rp.students.map(s => {
+  const vb = gv(a.game).verb;
+  const rows = [['姓名','狀態','累計答對','答錯','正確率',vb + '次數','最快' + vb,'遊玩次數','完成時間','最後遊玩']].concat(rp.students.map(s => {
     const ac = acc(s);
     return [s.name, s.completed_at ? '完成' : '進行中', s.correct, s.wrong, ac === null ? '' : Math.round(ac * 100) + '%', s.summits, s.best_ms ? fmtMs(s.best_ms) : '', s.plays, s.completed_at ? fmtTime(s.completed_at) : '', fmtTime(s.last_at)];
   }));
